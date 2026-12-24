@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Decisions and trade-offs - Budget Manager</title>
+<link rel="stylesheet" href="assets/docs.css">
+</head>
+<body>
+<main>
+<h1>Decisions and trade-offs</h1>
+<p class="lead">What we chose, what it costs, and what would change our mind.</p>
+<table>
+<tr><th>Decision</th><th>Why</th><th>Cost</th><th>Revisit when</th></tr>
+<tr><td><strong>One service, not microservices</strong></td><td>One thing to deploy and debug; a transaction covers an entry and its audit row</td><td>Parts cannot scale separately</td><td>Separate teams need to release separately</td></tr>
+<tr><td><strong>PostgreSQL, not SQLite</strong></td><td>Strong constraints, already planned for the cluster</td><td>A server to run and back up</td><td>Unlikely</td></tr>
+<tr><td><strong>Balances calculated on read</strong></td><td>Cannot drift from the entries</td><td>Slower as entries grow</td><td>Loading accounts feels slow</td></tr>
+<tr><td><strong>SQLBoiler for database access</strong></td><td>Typed queries checked by the compiler; SQL only in migrations</td><td>It is in maintenance mode, and models are bulky</td><td>It stops working with a new Go or PostgreSQL; Bob is the suggested successor</td></tr>
+<tr><td><strong>Reports as database views</strong></td><td>Generated models can read them, with no SQL in Go</td><td>Changing one needs a migration</td><td>Reports need options a view cannot take</td></tr>
+<tr><td><strong>Whole rupees</strong></td><td>Simple to read and enter</td><td>Small drift from the bank, fixed by adjustments</td><td>Exact statement matching is wanted</td></tr>
+<tr><td><strong>Lending counts as an expense</strong></td><td>Matches how the owner thinks about monthly money</td><td>Months with lending look more expensive; separate categories make it visible</td><td>Reports become misleading</td></tr>
+<tr><td><strong>One goal per investment</strong></td><td>A goal's total is a plain sum, with nothing counted twice</td><td>A platform with two goals is added twice</td><td>One holding really must be split</td></tr>
+<tr><td><strong>Investment values entered by hand</strong></td><td>Works for every platform, and no broker logins to protect</td><td>Values are only as fresh as the last update</td><td>Updating becomes a chore</td></tr>
+<tr><td><strong>Loan balances calculated from payments</strong></td><td>Late, early and extra payments need no special case</td><td>May differ slightly from the bank</td><td>The difference matters</td></tr>
+<tr><td><strong>Calendar months with a salary exception</strong></td><td>Familiar months, and salary pays for the right one</td><td>Late-month spending comes from money shown in the next month</td><td>Pay dates change</td></tr>
+<tr><td><strong>Sessions in the database, not JWTs</strong></td><td>Logging out works at once</td><td>One lookup per request</td><td>Many services need to check logins</td></tr>
+<tr><td><strong>Failed logins counted in memory</strong></td><td>No extra table or service</td><td>Resets on restart; works only with one copy of the service</td><td>A second copy runs</td></tr>
+<tr><td><strong>Envoy at the edge</strong></td><td>The owner's preference; good routing and metrics</td><td>More setup than using Traefik, which k3s includes</td><td>Its upkeep outweighs its use</td></tr>
+</table>
+<h2>Adding a decision</h2>
+<p>Add a row when a choice would be expensive to reverse or would surprise a new team member. If a decision changes, update its row and explain why.</p>
+</main>
+<script src="assets/mermaid.min.js"></script>
+<script src="assets/docs.js"></script>
+</body>
+</html>

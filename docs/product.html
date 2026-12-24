@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Product and money rules - Budget Manager</title>
+<link rel="stylesheet" href="assets/docs.css">
+</head>
+<body>
+<main>
+<h1>Product and money rules</h1>
+<p class="lead">These rules decide every number on screen. They live in <code>internal/domain</code> and are tested without a database.</p>
+<h2>Where money sits</h2>
+<p>An account is a bank account, credit card, wallet (Amazon Pay, Pluxee) or cash in hand. UPI is a way to pay from an account, not an account. All amounts are whole rupees, and fractions round up.</p>
+<p>When you add an account, you enter its balance on that day. Entries dated earlier appear in reports but do not change the balance, which already includes them.</p>
+<h2>Kinds of entry</h2>
+<table>
+<tr><th>Kind</th><th>Effect on balance</th><th>Effect on reports</th></tr>
+<tr><td>Income</td><td>Adds to the account</td><td>Income</td></tr>
+<tr><td>Expense</td><td>Takes from the account</td><td>Spending</td></tr>
+<tr><td>Cashback</td><td>Adds to the card or wallet</td><td>Reduces spending</td></tr>
+<tr><td>Saving</td><td>Takes from the account</td><td>Saved</td></tr>
+<tr><td>Withdrawal</td><td>Adds to the account</td><td>Reduces what was saved</td></tr>
+<tr><td>Transfer</td><td>Moves between two accounts</td><td>None</td></tr>
+<tr><td>Adjustment</td><td>Corrects a balance up or down</td><td>None</td></tr>
+</table>
+<h2>Example: a card purchase is counted once</h2>
+<pre class="mermaid">
+sequenceDiagram
+  participant You
+  participant Card
+  participant Bank
+  participant Report
+  You->>Card: Day 1: buy groceries, 2,000
+  Card->>Report: Expense 2,000
+  Note over Card: You owe 2,000
+  You->>Bank: Day 3: pay the bill by UPI
+  Bank->>Card: Transfer 2,000
+  Note over Card: You owe 0
+  Note over Report: Still 2,000, because a transfer is not spending
+</pre>
+<h2>Which month an entry belongs to</h2>
+<p>Months run from the 1st to the last day. Salary is the only exception, because it can arrive on the 29th or on the 1st. Any entry can be moved to another month by hand. Balances always follow the real date.</p>
+<pre class="mermaid">
+flowchart TD
+  A[New entry] --> B{Month chosen by hand?}
+  B -- Yes --> C[Use that month]
+  B -- No --> D{Salary category?}
+  D -- No --> E[Month of the date]
+  D -- Yes --> F{25th or later?}
+  F -- No --> E
+  F -- Yes --> G[Next month]
+</pre>
+<h2>Recurring items</h2>
+<ul>
+<li>Fixed items, such as salary and rent, post themselves on the due date. Variable ones, such as electricity, wait for you to confirm the amount or skip it.</li>
+<li>A raise applies from a date you choose. Entries already posted stay as they were.</li>
+<li>An item due on the 31st falls on the last day of shorter months.</li>
+<li>If the start date is in the past, everything due since then is added.</li>
+<li>Deleting an entry that was posted automatically does not bring it back.</li>
+</ul>
+<h2>People and loans</h2>
+<ul>
+<li>Each person has one balance. Lending raises what they owe you; money returned lowers it. Borrowing and repaying do the reverse.</li>
+<li>Money owed from before you started is part of the person, so it never appears as spending.</li>
+<li>Lending was already counted as spending, so writing off a loan changes the balance and not the reports.</li>
+</ul>
+<h2>Events</h2>
+<p>An event, such as a trip, is a label on top of the category. A flight counts as Travel in its month and also appears on the trip's page. An event can span months. While it lasts, new entries keep the last event you chose.</p>
+<h2>Card reminders</h2>
+<pre class="mermaid">
+flowchart TD
+  A[Card with money owed] --> B{Statement day known?}
+  B -- No --> C[Remind 7 days before the due date, for everything owed]
+  B -- Yes --> D{Last bill still unpaid?}
+  D -- Yes --> E[Overdue]
+  D -- No --> F[Remind 7 days before, for this bill only]
+</pre>
+<p>Purchases made after the statement belong to the next bill, so they are left out. Paying only the minimum shows the rest as overdue.</p>
+<h2>Other rules</h2>
+<ul>
+<li>Topping up a wallet is a transfer. An employer's credit to Pluxee is income.</li>
+<li>Lending is an expense and getting it back is income, in their own categories. Borrowing is the reverse.</li>
+<li>Untracked cash spending is an expense in the "Untracked" category. An adjustment only corrects a balance.</li>
+</ul>
+<h2>Goals and investments</h2>
+<p>Each investment serves exactly one goal, so no rupee is counted twice. A platform that serves two goals is added once for each.</p>
+<pre class="mermaid">
+flowchart LR
+  A[EPF] --> R((Retirement))
+  B[My PPF] --> R
+  C[Groww, mine] --> F((Financial freedom))
+  D[Zerodha] --> F
+  E[Groww, kid] --> K((Kid's future))
+  G[Kid's PPF] --> K
+  H[Savings account] --> K
+</pre>
+<p>There are three ways money reaches an investment:</p>
+<table>
+<tr><th>Way</th><th>Your bank balance</th><th>Your monthly report</th><th>The goal</th></tr>
+<tr><td>Saving from your account</td><td>Goes down</td><td>Saved</td><td>Goes up</td></tr>
+<tr><td>From salary or an employer, such as EPF</td><td>Unchanged</td><td>Not shown</td><td>Goes up</td></tr>
+<tr><td>From another person, such as your wife</td><td>Unchanged</td><td>Not shown</td><td>Goes up</td></tr>
+</table>
+<ul>
+<li>Saving is not spending. What is left in a month is income less spending less savings.</li>
+<li>Values are entered by hand and kept by date. Money added after the last value counts at face value, so adding money never looks like a loss.</li>
+<li>Gain is the value less the money put in. Between two values, it is the rise less what was added: 8,00,000 growing to 10,50,000 with 1,50,000 added is 1,00,000 of interest.</li>
+<li>A plan is monthly, or yearly from April to March to match the PPF limit. An amount can apply from a period onwards or to one period only, such as 30,000 this month and 23,000 next.</li>
+<li>Do not also add a savings account here if it is already under Accounts, or net worth counts it twice.</li>
+</ul>
+<h2>Loans with interest</h2>
+<ul>
+<li>Interest builds up daily on the principal. A payment covers the interest first, then the principal.</li>
+<li>A loan can be paid out in stages, as education loans often are.</li>
+<li>Give the payment amount, or the number of payments to have it worked out.</li>
+<li>Each payment is an expense linked to the loan. The projection starts from what is owed today, so extra payments shorten it.</li>
+<li>The bank's figures may differ by a little, because banks count days and round in their own ways.</li>
+</ul>
+<h2>Net worth</h2>
+<p>Accounts, investments and money owed to you, less card balances and loans.</p>
+</main>
+<script src="assets/mermaid.min.js"></script>
+<script src="assets/docs.js"></script>
+</body>
+</html>

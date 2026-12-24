@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Architecture - Budget Manager</title>
+<link rel="stylesheet" href="assets/docs.css">
+</head>
+<body>
+<main>
+<h1>Architecture</h1>
+<p class="lead">One service and one database, with clear boundaries inside the service.</p>
+<h2>System</h2>
+<pre class="mermaid">
+flowchart LR
+  U[Phone, tablet, laptop] -->|HTTPS over Tailscale| E[Envoy]
+  subgraph k3s cluster
+    E -->|port 8080| S[Go service]
+    S --> D[(PostgreSQL)]
+    P[Prometheus] -->|port 9090| S
+    G[Grafana] --> P
+    B[Backup job] --> D
+  end
+  B -->|weekly copy| M[Another machine]
+</pre>
+<p>Port 9090 carries metrics and health checks. It is separate so that Envoy never exposes it.</p>
+<h2>Layers inside the service</h2>
+<pre class="mermaid">
+flowchart TD
+  C["cmd/server: wiring and startup"] --> H["httpapi: JSON, cookies, logs"]
+  C --> O["postgres: storage"]
+  H --> V["service: use cases"]
+  V --> R["domain: money rules"]
+  H --> R
+  O --> R
+  O --> X["postgres/models: generated"]
+</pre>
+<table>
+<tr><th>Package</th><th>Owns</th><th>Must not know about</th></tr>
+<tr><td><code>internal/domain</code></td><td>Amounts, months, entry rules, investment growth, loan interest</td><td>Anything outside itself</td></tr>
+<tr><td><code>internal/service</code></td><td>Use cases, login, defaults, the storage interfaces</td><td>HTTP and SQL</td></tr>
+<tr><td><code>internal/postgres</code></td><td>Queries, transactions, audit log</td><td>HTTP</td></tr>
+<tr><td><code>internal/httpapi</code></td><td>Routes, JSON, sessions in cookies, request logs</td><td>SQL</td></tr>
+<tr><td><code>cmd/server</code></td><td>Settings, startup, shutdown</td><td>Business rules</td></tr>
+</table>
+<p>The service package declares the storage interfaces it needs, and the postgres package satisfies them. This is dependency inversion: storage depends on the core, never the reverse.</p>
+<h2>Security</h2>
+<ul>
+<li>Passwords are hashed with bcrypt. An unknown username takes as long to reject as a wrong password.</li>
+<li>Session tokens are random. Only their SHA-256 hash is stored, so a leaked backup cannot be used to log in.</li>
+<li>Cookies are HTTPS-only, hidden from scripts and tied to the host. Requests from other sites that change data are refused.</li>
+<li>Five failed logins block a username for 15 minutes.</li>
+<li>Every query is limited to the ledger of the logged-in user.</li>
+</ul>
+</main>
+<script src="assets/mermaid.min.js"></script>
+<script src="assets/docs.js"></script>
+</body>
+</html>

@@ -1,0 +1,24 @@
+image:
+  repository: budget-manager
+  tag: "" # set by scripts/deploy.sh
+
+timezone: Asia/Kolkata
+
+# HTTPS port on the machine. Traefik already has 443.
+port: 8443
+
+tls:
+  # Addresses for the generated self-signed certificate. To change them later, delete the
+  # budget-tls secret and deploy again.
+  ips: []
+  names: [localhost]
+  # Use a real certificate instead, such as the one from scripts/renew-cert.sh.
+  existingSecret: ""
+
+postgres:
+  storage: 20Gi
+
+backup:
+  schedule: "30 2 * * *"
+  keepDays: 14
+  storage: 5Gi

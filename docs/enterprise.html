@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Enterprise comparison - Budget Manager</title>
+<link rel="stylesheet" href="assets/docs.css">
+</head>
+<body>
+<main>
+<h1>Enterprise comparison</h1>
+<p class="lead">The engineering principles match a production system. The scale does not, and that is deliberate.</p>
+<h2>What is the same</h2>
+<table>
+<tr><th>Practice</th><th>Here</th><th>Why larger teams rely on it</th></tr>
+<tr><td>Layered design</td><td>Rules, use cases and adapters are separate</td><td>Teams can change one part without breaking others</td></tr>
+<tr><td>Idempotent writes</td><td>Client keys on entries</td><td>Payment systems must survive retries without charging twice</td></tr>
+<tr><td>Audit trail</td><td>Before and after copies of each change</td><td>Finance systems must show who changed what</td></tr>
+<tr><td>Data separated by tenant</td><td>Ledger checks in queries and foreign keys</td><td>One customer must never see another's data</td></tr>
+<tr><td>Versioned schema</td><td>Numbered migrations</td><td>Every environment has the same structure</td></tr>
+<tr><td>Observability</td><td>JSON logs, request IDs, Prometheus metrics</td><td>Problems are found from data, not guesses</td></tr>
+<tr><td>Health checks and clean shutdown</td><td>Separate liveness and readiness</td><td>Releases do not drop requests</td></tr>
+<tr><td>Realistic tests</td><td>Real PostgreSQL and the race detector</td><td>Fakes hide database and timing bugs</td></tr>
+</table>
+<h2>What is simpler on purpose</h2>
+<table>
+<tr><th>Area</th><th>Here</th><th>Large production system</th><th>Add it when</th></tr>
+<tr><td>Availability</td><td>One copy; a short outage is acceptable</td><td>Several copies across zones</td><td>Downtime costs money</td></tr>
+<tr><td>Database</td><td>One instance with backups</td><td>Replicas, failover, recovery to any minute</td><td>Losing a day of entries is unacceptable</td></tr>
+<tr><td>Login</td><td>Local passwords</td><td>Single sign-on with a second factor</td><td>It is reachable from the internet</td></tr>
+<tr><td>Permissions</td><td>Member of a ledger, or not</td><td>Roles and approvals</td><td>A child needs limited access</td></tr>
+<tr><td>Migrations</td><td>Run at startup</td><td>A separate, reviewed release step</td><td>More than one copy runs</td></tr>
+<tr><td>Tracing</td><td>Request ID in logs</td><td>Traces across services</td><td>There is a second service</td></tr>
+<tr><td>Bookkeeping</td><td>One row per entry</td><td>Double-entry ledger that cannot be edited</td><td>Accounts must satisfy an auditor</td></tr>
+<tr><td>Audit log</td><td>The application writes it, and an administrator could alter it</td><td>Tamper-evident storage</td><td>There are compliance duties</td></tr>
+</table>
+<h2>Questions a team may ask</h2>
+<dl>
+<dt><strong>Why not microservices?</strong></dt><dd>They solve problems of team size and separate scaling. With three users they would add network failures and give nothing back.</dd>
+<dt><strong>What fails first as usage grows?</strong></dt><dd>Probably balance calculation, since it reads every entry. The usual fix is a stored monthly balance.</dd>
+<dt><strong>Can we run two copies?</strong></dt><dd>Not yet. Move the failed-login count into the database and run migrations as a separate step first.</dd>
+<dt><strong>Is it production-ready?</strong></dt><dd>The backend follows production practice, but there is no load test, alerting or automated release pipeline yet.</dd>
+</dl>
+</main>
+<script src="assets/mermaid.min.js"></script>
+<script src="assets/docs.js"></script>
+</body>
+</html>

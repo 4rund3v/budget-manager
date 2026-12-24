@@ -1,0 +1,53 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: envoy-config
+data:
+  envoy-config.yaml: |
+{{ .Files.Get "files/envoy.yaml" | indent 4 }}
+---
+# k3s publishes a LoadBalancer port on the machine's own addresses.
+apiVersion: v1
+kind: Service
+metadata:
+  name: envoy
+spec:
+  type: LoadBalancer
+  selector: { app: envoy }
+  ports: [{ name: https, port: {{ .Values.port }}, targetPort: 8443 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: envoy
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: envoy }
+  template:
+    metadata:
+      labels: { app: envoy }
+      annotations:
+        checksum/config: {{ .Files.Get "files/envoy.yaml" | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      securityContext: { runAsUser: 65532, runAsNonRoot: true, fsGroup: 65532, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: envoy
+          image: envoyproxy/envoy:distroless-v1.40.2
+          args: [-c, /config/envoy-config.yaml, --log-level, warning]
+          ports: [{ containerPort: 8443 }]
+          readinessProbe:
+            tcpSocket: { port: 8443 }
+          resources:
+            requests: { cpu: 25m, memory: 64Mi }
+            limits: { memory: 256Mi }
+          securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+          volumeMounts:
+            - { name: config, mountPath: /config, readOnly: true }
+            - { name: certs, mountPath: /certs, readOnly: true }
+      volumes:
+        - name: config
+          configMap: { name: envoy-config }
+        - name: certs
+          secret: { secretName: {{ .Values.tls.existingSecret | default "budget-tls" }}, defaultMode: 288 }

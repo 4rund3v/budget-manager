@@ -1,0 +1,47 @@
+# Ends HTTPS and forwards to the app. Access logs stay off: the app logs each request
+# without its query string, which can hold financial details.
+static_resources:
+  listeners:
+    - name: https
+      address: { socket_address: { address: 0.0.0.0, port_value: 8443 } }
+      filter_chains:
+        - transport_socket:
+            name: envoy.transport_sockets.tls
+            typed_config:
+              "@type": type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.DownstreamTlsContext
+              common_tls_context:
+                alpn_protocols: [h2, http/1.1]
+                tls_params: { tls_minimum_protocol_version: TLSv1_2 }
+                tls_certificates:
+                  - certificate_chain: { filename: /certs/tls.crt }
+                    private_key: { filename: /certs/tls.key }
+          filters:
+            - name: envoy.filters.network.http_connection_manager
+              typed_config:
+                "@type": type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
+                stat_prefix: https
+                use_remote_address: true
+                normalize_path: true
+                request_headers_timeout: 5s
+                route_config:
+                  virtual_hosts:
+                    - name: budget
+                      domains: ["*"]
+                      response_headers_to_add:
+                        - header: { key: Strict-Transport-Security, value: max-age=31536000 }
+                      routes:
+                        - match: { prefix: / }
+                          route: { cluster: budget, timeout: 30s }
+                http_filters:
+                  - name: envoy.filters.http.router
+                    typed_config:
+                      "@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router
+  clusters:
+    - name: budget
+      type: STRICT_DNS
+      connect_timeout: 2s
+      load_assignment:
+        cluster_name: budget
+        endpoints:
+          - lb_endpoints:
+              - endpoint: { address: { socket_address: { address: budget, port_value: 8080 } } }

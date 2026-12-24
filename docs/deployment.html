@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deployment - Budget Manager</title>
+<link rel="stylesheet" href="assets/docs.css">
+</head>
+<body>
+<main>
+<h1>Deployment</h1>
+<p class="lead">A Helm chart in <code>chart/</code>, installed on the k3s machine by one script.</p>
+<h2>Network path</h2>
+<pre class="mermaid">
+sequenceDiagram
+  participant Phone
+  participant TS as Tailscale
+  participant Envoy
+  participant App as Go service
+  Phone->>TS: open the app's address
+  TS->>Envoy: encrypted tunnel into the home network
+  Note over Envoy: Ends HTTPS
+  Envoy->>App: HTTP inside the cluster
+  App-->>Phone: response
+</pre>
+<p>Nothing is exposed to the public internet. HTTPS is still needed, because browsers require it for secure cookies and for installing the app.</p>
+<p>Envoy listens on port 8443, because Traefik already has 443. At home, open <code>https://MACHINE-IP:8443</code>. Devices on the home network can reach the login page without Tailscale.</p>
+<h2>Certificates</h2>
+<p>The chart makes a self-signed certificate, so each browser shows a warning once. Installing the app on a phone needs a trusted certificate, which Tailscale provides:</p>
+<ol>
+<li>On the k3s machine, run <code>sudo tailscale up</code>, and turn on HTTPS certificates in the Tailscale admin console.</li>
+<li>Copy <code>scripts/renew-cert.sh</code> there, run it as root, and add it to root's crontab weekly.</li>
+<li>Run <code>scripts/deploy.sh USER@MACHINE --set tls.existingSecret=budget-tailscale-tls</code>, and use that option on every later deploy.</li>
+</ol>
+<p>Tailscale certificates are listed in public logs, so the machine's name becomes public, though the machine itself does not.</p>
+<h2>What runs</h2>
+<table>
+<tr><th>File</th><th>Contents</th></tr>
+<tr><td><code>templates/app.yaml</code></td><td>The service: one copy, read-only disk, no root</td></tr>
+<tr><td><code>templates/postgres.yaml</code></td><td>PostgreSQL 18 with a 20 GB volume</td></tr>
+<tr><td><code>templates/envoy.yaml</code>, <code>files/envoy.yaml</code></td><td>HTTPS and routing</td></tr>
+<tr><td><code>templates/backup.yaml</code></td><td>Nightly dump at 02:30, kept for 14 days</td></tr>
+<tr><td><code>templates/network.yaml</code></td><td>Only the app and backup job may reach the database</td></tr>
+<tr><td><code>templates/secrets.yaml</code></td><td>Database password and certificate, made once and kept</td></tr>
+<tr><td><code>values.yaml</code></td><td>Settings: port, storage sizes, backup time</td></tr>
+</table>
+<h2>Install or upgrade</h2>
+<p>You need Docker on your computer, and Helm on the k3s machine. The same command does both:</p>
+<pre><code>scripts/deploy.sh USER@MACHINE
+scripts/add-user.sh USER@MACHINE NAME "Display name"</code></pre>
+<p>The script builds the image, copies it into k3s and runs <code>helm upgrade --install</code>. It asks for the sudo password, because k3s loads images as root. The image goes to one node, so a cluster with several nodes needs a registry.</p>
+<p><code>helm rollback budget-manager -n budget-manager</code> returns to the previous release. It does not undo database migrations. Uninstalling keeps the data, backups, password and certificate.</p>
+<h2>If something is wrong</h2>
+<pre><code>kubectl -n budget-manager get pods
+kubectl -n budget-manager logs deploy/budget</code></pre>
+<h2>Backups</h2>
+<pre class="mermaid">
+flowchart LR
+  D[(PostgreSQL)] -->|nightly dump| V[Backup volume]
+  D -->|weekly dump and copy| M[Another machine]
+  M -->|practice restore| T[(Scratch database)]
+</pre>
+<p>Copy <code>scripts/push-backup.sh</code> to the k3s machine and add the weekly copy to your crontab there. Then practise a restore on your computer:</p>
+<pre><code>0 4 * * 0  $HOME/push-backup.sh user@machine:/backups/
+
+scripts/test-db.sh scripts/test-restore.sh budget-2027-01-03.dump</code></pre>
+<p>A backup counts only once it has been restored. The weekly copy leaves the cluster, so losing the cluster's disk can lose up to a week of entries. Copy daily to shrink that.</p>
+<h2>Release steps</h2>
+<ol>
+<li>Run <code>make check</code>.</li>
+<li>Run <code>push-backup.sh</code> on the k3s machine, since migrations run at startup.</li>
+<li>Run <code>scripts/deploy.sh USER@MACHINE</code>. The app is briefly unavailable while the new copy starts.</li>
+</ol>
+</main>
+<script src="assets/mermaid.min.js"></script>
+<script src="assets/docs.js"></script>
+</body>
+</html>

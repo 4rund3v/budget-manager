@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Backend - Budget Manager</title>
+<link rel="stylesheet" href="assets/docs.css">
+</head>
+<body>
+<main>
+<h1>Backend</h1>
+<p class="lead">Follow one request through the code and the rest will look familiar.</p>
+<h2>The path of every request</h2>
+<pre class="mermaid">
+flowchart LR
+  A[observe<br>ID, log, metric, panic] --> B[Cross-site check] --> C[Router] --> D[private<br>session check] --> E[Handler<br>JSON to domain] --> F[Service<br>rules] --> G[Store<br>transaction]
+</pre>
+<h2>Sequence: adding an expense</h2>
+<pre class="mermaid">
+sequenceDiagram
+  autonumber
+  participant App
+  participant API as httpapi
+  participant Auth as service.Auth
+  participant Ledger as service.Ledger
+  participant Store as postgres.Store
+  participant DB as PostgreSQL
+  App->>API: POST /api/entries with a client key
+  API->>Auth: Authenticate(token)
+  Auth->>Store: SessionUser(token hash)
+  Store->>DB: find session and ledger
+  API->>API: parse date, round the amount up
+  API->>Ledger: AddEntry(session, entry)
+  Ledger->>Ledger: validate, choose the month
+  Ledger->>Store: CreateEntry
+  Store->>DB: BEGIN
+  Store->>DB: insert, unless the client key exists
+  alt new key
+    Store->>DB: insert audit row
+  else retried request
+    Store->>DB: find the first entry
+  end
+  Store->>DB: COMMIT
+  API-->>App: 201 with the entry ID
+</pre>
+<p>The app creates the client key. If a phone loses signal and sends the request again, the second one returns the first entry's ID instead of recording the expense twice.</p>
+<h2>Sequence: logging in</h2>
+<pre class="mermaid">
+sequenceDiagram
+  participant App
+  participant API as httpapi
+  participant Auth as service.Auth
+  participant DB as PostgreSQL
+  App->>API: POST /api/login
+  API->>Auth: Login(username, password)
+  Auth->>Auth: count the attempt
+  alt already five recent failures
+    API-->>App: 429 try later
+  else allowed
+    Auth->>DB: find the password hash
+    Auth->>Auth: bcrypt check, slow on purpose
+    alt wrong password or unknown user
+      API-->>App: 401
+    else correct
+      Auth->>DB: store the hashed session token
+      API-->>App: 204 with a session cookie
+    end
+  end
+</pre>
+<h3>Measured timing</h3>
+<p>One local run on the development machine, with an almost empty database. Treat these as a rough guide, not a benchmark.</p>
+<table>
+<tr><th>Request</th><th>Time</th><th>Where it goes</th></tr>
+<tr><td>Login</td><td>about 360 ms</td><td>Almost all bcrypt, which makes guessing slow</td></tr>
+<tr><td>List categories</td><td>about 4 ms</td><td>Session check and query</td></tr>
+</table>
+<h2>Sequence: posting recurring items</h2>
+<pre class="mermaid">
+sequenceDiagram
+  participant Job as Hourly job
+  participant R as service.Recurring
+  participant DB as PostgreSQL
+  Job->>R: ProcessDue, also at startup
+  R->>DB: load all rules and amounts
+  loop each rule
+    R->>DB: which due dates are handled?
+    alt posts itself
+      R->>DB: save occurrence, entry and audit row together
+    else needs an amount
+      R->>DB: save a pending occurrence
+    end
+  end
+  Note over R,DB: A second run hits the primary key and moves on
+</pre>
+<p>If the server was off for a week, the next run catches up. "Today" is the date in India, set by <code>TIMEZONE</code>.</p>
+<h2>API</h2>
+<table>
+<tr><th>Route</th><th>Purpose</th></tr>
+<tr><td><code>POST /api/login</code>, <code>POST /api/logout</code></td><td>Start and end a session</td></tr>
+<tr><td><code>GET, POST /api/accounts</code></td><td>List with balances, add</td></tr>
+<tr><td><code>PUT /api/accounts/{id}</code></td><td>Rename, set card days, close</td></tr>
+<tr><td><code>GET, POST /api/categories</code></td><td>List, add</td></tr>
+<tr><td><code>GET /api/entries?month=2027-01&amp;category=5</code></td><td>Entries by month, category, person or event</td></tr>
+<tr><td><code>GET /api/export</code></td><td>The same filters as a CSV file, plus <code>from</code> and <code>to</code> months</td></tr>
+<tr><td><code>GET, POST /api/people</code>, <code>PUT /api/people/{id}</code></td><td>People and what they owe</td></tr>
+<tr><td><code>GET, POST /api/events</code>, <code>PUT /api/events/{id}</code>, <code>GET /api/events/{id}/spending</code></td><td>Events, their totals and categories</td></tr>
+<tr><td><code>GET /api/reminders</code></td><td>Card bills due within 7 days or overdue</td></tr>
+<tr><td><code>POST /api/entries</code>, <code>PUT, DELETE /api/entries/{id}</code></td><td>Add, change, remove</td></tr>
+<tr><td><code>GET, POST /api/recurring</code></td><td>List and add recurring items</td></tr>
+<tr><td><code>POST /api/recurring/{id}/amounts</code>, <code>.../end</code></td><td>Change the amount from a date, or stop the item</td></tr>
+<tr><td><code>GET /api/recurring/pending</code></td><td>Items waiting for an amount</td></tr>
+<tr><td><code>POST /api/recurring/{id}/occurrences/{date}/confirm</code>, <code>.../skip</code></td><td>Settle a waiting item</td></tr>
+<tr><td><code>GET /api/report?month=2027-01</code></td><td>Totals, categories and a 12-month trend</td></tr>
+</table>
+<h2>Errors</h2>
+<table>
+<tr><th>Error</th><th>Status</th><th>What the user sees</th></tr>
+<tr><td><code>domain.ValidationError</code></td><td>400</td><td>The rule that was broken</td></tr>
+<tr><td><code>ErrBadLogin</code>, or no session</td><td>401</td><td>A login message</td></tr>
+<tr><td><code>ErrNotFound</code></td><td>404</td><td>"not found", including for another ledger's data</td></tr>
+<tr><td><code>ErrDuplicate</code></td><td>409</td><td>"name is already in use"</td></tr>
+<tr><td><code>ErrTooManyAttempts</code></td><td>429</td><td>Try again in 15 minutes</td></tr>
+<tr><td>Anything else</td><td>500</td><td>A generic message; details go to the log</td></tr>
+</table>
+<h2>CSV safety</h2>
+<p>A note such as <code>=HYPERLINK(...)</code> could run as a formula when a spreadsheet opens the file. The export puts a quote mark in front of such text.</p>
+<h2>Startup and shutdown</h2>
+<h2>Sequence: open the savings page</h2>
+<pre class="mermaid">
+sequenceDiagram
+  participant App
+  participant API as httpapi
+  participant S as service.Savings
+  participant DB as postgres
+  participant D as domain
+  App->>API: GET /api/savings
+  API->>S: Overview
+  S->>DB: goals, investments, values, savings, contributions
+  DB-->>S: rows of this ledger
+  S->>D: Position of each investment
+  D-->>S: put in, and worth now
+  S->>S: add up each goal and its current period
+  S-->>API: goals and investments
+  API-->>App: JSON
+</pre>
+<p>Loans work the same way: <code>service.Loans</code> loads the terms and payments, and <code>domain.Loan</code> works out the interest and the payments left. Both are plain calculations, so their tests need no database.</p>
+<p>On start, the service waits up to 90 seconds for the database, connects, applies pending migrations and then listens. On a stop signal, it lets running requests finish for up to 10 seconds. Settings are <code>DATABASE_URL</code> (required), <code>LISTEN_ADDR</code>, <code>ADMIN_ADDR</code> and <code>TIMEZONE</code>.</p>
+<h2>Tests</h2>
+<table>
+<tr><th>Level</th><th>Checks</th></tr>
+<tr><td>Domain</td><td>Rounding, months, balances and reports, with no database</td></tr>
+<tr><td>Storage</td><td>Real PostgreSQL, one database per test; SQL results must match the domain rules</td></tr>
+<tr><td>API</td><td>A whole month from login to report, access control, bad input, and that logs hold no private data</td></tr>
+</table>
+<p><code>make check</code> runs the linter and all tests with the race detector.</p>
+</main>
+<script src="assets/mermaid.min.js"></script>
+<script src="assets/docs.js"></script>
+</body>
+</html>

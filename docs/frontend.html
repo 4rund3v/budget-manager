@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Frontend - Budget Manager</title>
+<link rel="stylesheet" href="assets/docs.css">
+</head>
+<body>
+<main>
+<h1>Frontend</h1>
+<p class="lead">One React app with a layout for phones and another for laptops, built around adding an entry quickly.</p>
+<h2>Approach</h2>
+<p>A React and TypeScript app using Material UI, installable on a phone. The Go service serves the built files, so there is one thing to deploy and no cross-site setup.</p>
+<h2>Layout</h2>
+<table>
+<tr><th></th><th>Phone</th><th>Laptop (900 pixels and wider)</th></tr>
+<tr><td>Navigation</td><td>Four tabs at the bottom, the rest under More</td><td>Sidebar with every page</td></tr>
+<tr><td>Adding</td><td>The + button, or the quick add buttons on Home</td><td>"Add entry" in the sidebar, the quick add buttons, or the N key</td></tr>
+<tr><td>Home</td><td>One column</td><td>Two columns</td></tr>
+</table>
+<h2>Flow: set up savings</h2>
+<pre class="mermaid">
+flowchart LR
+  A[Savings] --> B[Add goal] --> C[Add investment to the goal] --> D[Enter what was put in and what it is worth]
+  D --> E[Add money] --> G[Goal goes up]
+  D --> F[Update value now and then] --> H[See interest or gain]
+</pre>
+<h2>Flow: add an expense</h2>
+<pre class="mermaid">
+flowchart LR
+  A[Add entry] --> B[Type the amount] --> C[Pick a category] --> D[Save]
+  D --> E{Saved?}
+  E -- Yes --> F[Totals refresh]
+  E -- No signal --> G[Retry with the same client key] --> D
+</pre>
+<p>The date starts as today, and the account and category as the last ones used. The payment method follows from the account, so nobody has to pick it.</p>
+<h2>Flow: understand a month</h2>
+<pre class="mermaid">
+flowchart LR
+  A[Home] --> B[Income, spending, savings, left over]
+  B --> C[Top categories] --> D[One category's entries] --> E[Edit an entry]
+  B --> F[12-month trend] --> A
+</pre>
+<h2>Flow: pay a card bill</h2>
+<pre class="mermaid">
+flowchart LR
+  A[Card reminder or Accounts] --> B[Pay bill] --> C[Amount owed filled in] --> D[Choose the bank] --> E[Saved as a transfer]
+</pre>
+<h2>Flow: lend money and get it back</h2>
+<pre class="mermaid">
+flowchart LR
+  A[People] --> B[Open a person] --> C[Lend] --> D[Balance goes up]
+  D --> E[Record money returned] --> F[Balance goes down]
+  D --> G[Write off] --> H[Balance is zero, reports unchanged]
+</pre>
+<h2>Flow: track a trip</h2>
+<pre class="mermaid">
+flowchart LR
+  A[Events] --> B[Add event] --> C[Add entries as usual] --> D[Event stays chosen until it ends]
+  D --> E[Trip page: total, categories, entries] --> F[Download CSV]
+</pre>
+<h2>Flow: count your cash</h2>
+<pre class="mermaid">
+flowchart LR
+  A[Accounts] --> B[Correct] --> C[Enter the real balance] --> D{Less than recorded?}
+  D -- Yes --> E[Count as untracked spending, or only correct it]
+  D -- No --> F[Saved as an adjustment]
+</pre>
+<h2>Sequence: saving on a poor connection</h2>
+<pre class="mermaid">
+sequenceDiagram
+  participant Form
+  participant Cache as Query cache
+  participant API
+  Form->>Form: create one client key when opened
+  Form->>API: POST /api/entries
+  API--xForm: the answer is lost
+  Form->>API: same request, same key
+  API-->>Form: 201 with the first entry's ID
+  Form->>Cache: mark everything stale
+  Cache->>API: refetch what is on screen
+</pre>
+<p>Only connection problems are retried, up to three times. An answer such as "amount is invalid" is shown at once. Adding entries while fully offline is <span class="planned">Planned</span>.</p>
+<h2>Files</h2>
+<table>
+<tr><th>File in <code>web/src</code></th><th>Owns</th></tr>
+<tr><td><code>api.ts</code></td><td>Types, requests, retries and the shared cache</td></tr>
+<tr><td><code>EntryForm.tsx</code></td><td>Adding and editing every kind of entry</td></tr>
+<tr><td><code>App.tsx</code></td><td>Both layouts and the list of pages</td></tr>
+<tr><td><code>theme.ts</code>, <code>icons.tsx</code></td><td>Colours, shapes and the picture for each category</td></tr>
+<tr><td><code>FormDialog.tsx</code>, <code>fields.tsx</code></td><td>Shared parts of the smaller forms</td></tr>
+<tr><td><code>pages/</code></td><td>One file per screen; the charts load separately because their library is large</td></tr>
+<tr><td><code>format.ts</code></td><td>Dates, months and rupees in Indian format</td></tr>
+</table>
+<h2>Screens</h2>
+<table>
+<tr><th>Screen</th><th>API it uses</th></tr>
+<tr><td>Home</td><td><code>/api/report</code>, <code>/api/worth</code>, <code>/api/savings</code>, <code>/api/entries</code></td></tr>
+<tr><td>Entries and category detail</td><td><code>/api/entries</code></td></tr>
+<tr><td>Recurring items and bills to confirm</td><td><code>/api/recurring</code></td></tr>
+<tr><td>People, events</td><td><code>/api/people</code>, <code>/api/events</code></td></tr>
+<tr><td>Savings and one investment</td><td><code>/api/savings</code>, <code>/api/goals</code>, <code>/api/investments</code></td></tr>
+<tr><td>Loans</td><td><code>/api/loans</code></td></tr>
+<tr><td>Accounts</td><td><code>/api/accounts</code></td></tr>
+<tr><td>Quick add</td><td><code>POST /api/entries</code></td></tr>
+</table>
+<h2>Rules</h2>
+<ul>
+<li>Money rules stay in Go. The app formats numbers, and at most adds or subtracts figures the API sent.</li>
+<li>Server data is held in one cache and refreshed after each change.</li>
+<li>Everything must work with one thumb on a phone, and with a keyboard.</li>
+</ul>
+</main>
+<script src="assets/mermaid.min.js"></script>
+<script src="assets/docs.js"></script>
+</body>
+</html>

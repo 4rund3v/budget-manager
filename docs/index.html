@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Budget Manager walkthrough - Budget Manager</title>
+<link rel="stylesheet" href="assets/docs.css">
+</head>
+<body>
+<main>
+<h1>Budget Manager walkthrough</h1>
+<p class="lead">A self-hosted household money tracker: one Go service, one PostgreSQL database and a React app, running on a home k3s cluster and reached over Tailscale.</p>
+<h2>How to present this</h2>
+<p>The pages follow the order of a team walkthrough. Each builds on the one before it.</p>
+<table>
+<tr><th>Stop</th><th>What to show</th><th>Point to land</th></tr>
+<tr><td><a href="product.html">Product and money rules</a></td><td>The card purchase example</td><td>Paying a card bill is not spending.</td></tr>
+<tr><td><a href="architecture.html">Architecture</a></td><td>The system diagram and the layers</td><td>Dependencies point inward, so the money rules know nothing of HTTP or SQL.</td></tr>
+<tr><td><a href="backend.html">Backend</a></td><td>The "add an expense" sequence</td><td>Each layer has one job, and a retry is harmless.</td></tr>
+<tr><td><a href="database.html">Database</a></td><td>The table diagram and constraints</td><td>The database refuses bad data even if the code has a bug.</td></tr>
+<tr><td><a href="observability.html">Logs and metrics</a></td><td>One log line, then one metric</td><td>You can trace a failure without logging anyone's finances.</td></tr>
+<tr><td><a href="frontend.html">Frontend</a> and <a href="deployment.html">Deployment</a></td><td>User flows and the network path</td><td>One app for every device, and nothing on the public internet.</td></tr>
+<tr><td><a href="decisions.html">Decisions</a></td><td>Two or three trade-offs</td><td>Every choice has a cost and a trigger to revisit it.</td></tr>
+<tr><td><a href="enterprise.html">Enterprise comparison</a></td><td>The comparison tables</td><td>Same principles, scaled to three users.</td></tr>
+</table>
+<h2>What exists today</h2>
+<table>
+<tr><th>Part</th><th>Status</th></tr>
+<tr><td>Money rules, storage, login, accounts, categories, entries, monthly report API</td><td>Built and tested</td></tr>
+<tr><td>Structured logs, metrics, health checks</td><td>Built and tested</td></tr>
+<tr><td>Recurring income and expenses</td><td>Built and tested</td></tr>
+<tr><td>React app</td><td>Built, and tested in a browser at phone and laptop sizes</td></tr>
+<tr><td>Envoy, Helm chart, nightly backups</td><td>Running on the home cluster</td></tr>
+<tr><td>Weekly copy to another machine, Tailscale certificate, Prometheus</td><td>Scripts and metrics are ready; not yet set up on the home cluster</td></tr>
+<tr><td>People and loans, events, card reminders, CSV export</td><td>Built and tested</td></tr>
+<tr><td>Goals, investments, targets, loans with interest, net worth</td><td>Built and tested</td></tr>
+<tr><td>Yearly and PDF reports, other family ledgers, notifications, offline entry</td><td><span class="planned">Planned</span> for phase 4</td></tr>
+</table>
+<h2>Design principles</h2>
+<ol>
+<li><strong>Quality, then reliability, then performance, then quantity.</strong> When two goals conflict, the earlier one wins.</li>
+<li><strong>Derive, don't duplicate.</strong> Balances and reports are calculated from entries, so they cannot disagree with them.</li>
+<li><strong>Enforce rules twice.</strong> Code gives a helpful message; the database is the last line of defence.</li>
+<li><strong>Keep history.</strong> Every change to an entry leaves a copy of what it was.</li>
+<li><strong>Private by default.</strong> Finances never reach logs or metrics.</li>
+<li><strong>Build what is needed now.</strong> Three users do not need microservices.</li>
+</ol>
+</main>
+<script src="assets/mermaid.min.js"></script>
+<script src="assets/docs.js"></script>
+</body>
+</html>

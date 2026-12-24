@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Logs and metrics - Budget Manager</title>
+<link rel="stylesheet" href="assets/docs.css">
+</head>
+<body>
+<main>
+<h1>Logs and metrics</h1>
+<p class="lead">Logs explain one request. Metrics show how the whole service is doing.</p>
+<h2>Logging principles</h2>
+<ol>
+<li><strong>Structured.</strong> Each line is JSON on standard output, so any log tool can search it.</li>
+<li><strong>Traceable.</strong> Every request gets an ID, returned in <code>X-Request-ID</code> and added to all its log lines.</li>
+<li><strong>Private.</strong> Request bodies, query strings, amounts, notes and passwords are not logged. A test checks this for a full month of use.</li>
+<li><strong>Logged once.</strong> Lower layers return errors; only the HTTP layer and the hourly job log them.</li>
+<li><strong>Honest levels.</strong> ERROR needs a person to look. A mistyped amount is a normal 400, not an error.</li>
+</ol>
+<pre><code>{"time":"2026-12-24T00:43:06.244+05:30","level":"INFO","msg":"request",
+ "route":"GET /api/categories","status":200,"duration_ms":4,
+ "request_id":"A5GGOROOLZNP3YNLN6MYWXNCSL"}</code></pre>
+<h2>Tracing a failure</h2>
+<pre class="mermaid">
+flowchart LR
+  A[User sees an error] --> B[Read X-Request-ID from the response] --> C[Search the logs for it] --> D[ERROR line gives the cause]
+</pre>
+<h2>Metrics</h2>
+<table>
+<tr><th>Metric</th><th>Answers</th></tr>
+<tr><td><code>budget_http_request_duration_seconds</code></td><td>How many requests, how slow, how many failed, by route and status</td></tr>
+<tr><td><code>budget_logins_total</code></td><td>Is someone guessing passwords?</td></tr>
+<tr><td><code>budget_recurring_last_success_timestamp_seconds</code></td><td>Has the hourly job stopped working?</td></tr>
+<tr><td><code>go_sql_*</code></td><td>Is the connection pool running out?</td></tr>
+<tr><td><code>go_*</code>, <code>process_*</code></td><td>Memory, CPU and goroutines</td></tr>
+</table>
+<p>Routes are labelled by pattern, such as <code>/api/entries/{id}</code>. Using real paths would create a new series for every entry.</p>
+<pre><code># share of requests that failed, over 5 minutes
+sum(rate(budget_http_request_duration_seconds_count{status=~"5.."}[5m]))
+  / sum(rate(budget_http_request_duration_seconds_count[5m]))</code></pre>
+<h2>Health checks</h2>
+<table>
+<tr><th>Path</th><th>Meaning</th><th>If it fails</th></tr>
+<tr><td><code>/healthz</code></td><td>The process answers</td><td>Kubernetes restarts it</td></tr>
+<tr><td><code>/readyz</code></td><td>The database answers too</td><td>Kubernetes stops sending traffic, without a pointless restart</td></tr>
+</table>
+<p>The app's pod carries <code>prometheus.io</code> annotations. If your Prometheus uses the Operator, it ignores those and needs a ServiceMonitor instead. Dashboards and alerts are <span class="planned">Planned</span>.</p>
+</main>
+<script src="assets/mermaid.min.js"></script>
+<script src="assets/docs.js"></script>
+</body>
+</html>

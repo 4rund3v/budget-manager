@@ -1,0 +1,10 @@
+# Generates typed database models. Run `scripts/test-db.sh scripts/generate-models.sh`.
+output   = "internal/postgres/models"
+pkgname  = "models"
+wipe     = true
+no-tests = true
+no-hooks = true
+
+[psql]
+schema    = "public"
+blacklist = ["goose_db_version"]
