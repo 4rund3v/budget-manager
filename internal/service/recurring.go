@@ -15,6 +15,7 @@ import (
 type RecurringStore interface {
 	CreateRecurringRule(ctx context.Context, r domain.RecurringRule) (int64, error)
 	RecurringRules(ctx context.Context, ledgerID int64) ([]domain.RecurringRule, error)
+	UpdateRecurringRule(ctx context.Context, r domain.RecurringRule) error
 	SetRecurringAmount(ctx context.Context, ruleID int64, a domain.AmountFrom) error
 	EndRecurringRule(ctx context.Context, ruleID int64, endsOn time.Time) error
 	HandledDates(ctx context.Context, ruleID int64) (map[time.Time]bool, error)
@@ -53,6 +54,28 @@ func (r *Recurring) Add(ctx context.Context, s Session, rule domain.RecurringRul
 	}
 	rule.ID = id
 	return id, r.process(ctx, rule)
+}
+
+// Change replaces a rule's details and restarts its schedule on rule.StartsOn, which is its
+// next due date. Entries already posted do not change, and dates between the old schedule
+// and the new start are not filled in.
+func (r *Recurring) Change(ctx context.Context, s Session, rule domain.RecurringRule) error {
+	current, err := r.find(ctx, s, rule.ID)
+	if err != nil {
+		return err
+	}
+	rule.LedgerID, rule.CreatedBy = current.LedgerID, current.CreatedBy
+	rule.Kind, rule.LoanID = current.Kind, current.LoanID
+	if err := rule.Validate(); err != nil {
+		return err
+	}
+	if _, err := r.entry(ctx, s, rule, rule.StartsOn, rule.Amounts[0].Amount); err != nil {
+		return err
+	}
+	if err := r.store.UpdateRecurringRule(ctx, rule); err != nil {
+		return err
+	}
+	return r.process(ctx, rule)
 }
 
 // List returns the rules of a ledger.

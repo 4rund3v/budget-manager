@@ -54,6 +54,7 @@ flowchart TD
 <h2>Recurring items</h2>
 <ul>
 <li>Fixed items, such as salary and rent, post themselves on the due date. Variable ones, such as electricity, wait for you to confirm the amount or skip it.</li>
+<li>Editing an item restarts it on its next date. Entries already added stay, and no past dates are filled in.</li>
 <li>A raise applies from a date you choose. Entries already posted stay as they were.</li>
 <li>An item due on the 31st falls on the last day of shorter months.</li>
 <li>If the start date is in the past, everything due since then is added.</li>
@@ -103,6 +104,7 @@ flowchart LR
 <tr><td>From another person, such as your wife</td><td>Unchanged</td><td>Not shown</td><td>Goes up</td></tr>
 </table>
 <ul>
+<li>Money someone put in before you started can be marked as their share of the first amount. It shows whose money it is and changes no total.</li>
 <li>Saving is not spending. What is left in a month is income less spending less savings.</li>
 <li>Values are entered by hand and kept by date. Money added after the last value counts at face value, so adding money never looks like a loss.</li>
 <li>Gain is the value less the money put in. Between two values, it is the rise less what was added: 8,00,000 growing to 10,50,000 with 1,50,000 added is 1,00,000 of interest.</li>
@@ -119,6 +121,7 @@ flowchart LR
 </ul>
 <h2>Net worth</h2>
 <p>Accounts, investments and money owed to you, less card balances and loans.</p>
+<p>A goal can belong to someone else, such as a child. Its investments are then theirs: they are shown apart and left out of your worth. Money you put into them still counts as saved in your month, because it left your account.</p>
 </main>
 <script src="assets/mermaid.min.js"></script>
 <script src="assets/docs.js"></script>

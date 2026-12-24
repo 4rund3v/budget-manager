@@ -21,12 +21,7 @@ const (
 
 // CreateRecurringRule stores a rule with its first amount and returns its ID.
 func (s *Store) CreateRecurringRule(ctx context.Context, r domain.RecurringRule) (int64, error) {
-	row := models.RecurringRule{
-		LedgerID: r.LedgerID, CreatedBy: r.CreatedBy, Name: r.Name, Kind: string(r.Kind),
-		AccountID: r.AccountID, CategoryID: null.NewInt64(r.CategoryID, r.CategoryID != 0),
-		InvestmentID: null.NewInt64(r.InvestmentID, r.InvestmentID != 0), LoanID: null.NewInt64(r.LoanID, r.LoanID != 0), EveryMonths: int16(r.EveryMonths), //nolint:gosec // validated as 1 to 12
-		StartsOn: r.StartsOn, EndsOn: null.TimeFromPtr(r.EndsOn), AutoPost: r.AutoPost,
-	}
+	row := fromRule(r)
 	err := s.inTx(ctx, func(tx *sql.Tx) error {
 		if err := row.Insert(ctx, tx, boil.Infer()); err != nil {
 			return err
@@ -40,6 +35,25 @@ func (s *Store) CreateRecurringRule(ctx context.Context, r domain.RecurringRule)
 		return nil
 	})
 	return row.ID, err
+}
+
+// UpdateRecurringRule replaces a rule's details. Its amount applies from its new start date,
+// and amounts set for other dates stay.
+func (s *Store) UpdateRecurringRule(ctx context.Context, r domain.RecurringRule) error {
+	return s.inTx(ctx, func(tx *sql.Tx) error {
+		row := fromRule(r)
+		c := models.RecurringRuleColumns
+		changed, err := row.Update(ctx, tx, boil.Blacklist(c.ID, c.LedgerID, c.CreatedBy, c.Kind))
+		if err := requireChange(changed, err); err != nil {
+			return err
+		}
+		for _, a := range r.Amounts {
+			if err := setAmount(ctx, tx, r.ID, a); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }
 
 // RecurringRules lists rules with their amounts. A ledgerID of 0 means every ledger.
@@ -64,9 +78,13 @@ func (s *Store) RecurringRules(ctx context.Context, ledgerID int64) ([]domain.Re
 
 // SetRecurringAmount sets a rule's amount from a date onwards.
 func (s *Store) SetRecurringAmount(ctx context.Context, ruleID int64, a domain.AmountFrom) error {
+	return translate(setAmount(ctx, s.db, ruleID, a))
+}
+
+func setAmount(ctx context.Context, db boil.ContextExecutor, ruleID int64, a domain.AmountFrom) error {
 	row := models.RecurringAmount{RuleID: ruleID, EffectiveFrom: a.From, Amount: int64(a.Amount)}
 	key := []string{models.RecurringAmountColumns.RuleID, models.RecurringAmountColumns.EffectiveFrom}
-	return translate(row.Upsert(ctx, s.db, true, key, boil.Whitelist(models.RecurringAmountColumns.Amount), boil.Infer()))
+	return row.Upsert(ctx, db, true, key, boil.Whitelist(models.RecurringAmountColumns.Amount), boil.Infer())
 }
 
 // EndRecurringRule stops a rule after a date.
@@ -183,6 +201,16 @@ func linkEntry(ctx context.Context, tx *sql.Tx, row *models.RecurringOccurrence,
 	row.EntryID = null.Int64From(entry.ID)
 	_, err := row.Update(ctx, tx, boil.Infer())
 	return err
+}
+
+func fromRule(r domain.RecurringRule) models.RecurringRule {
+	return models.RecurringRule{
+		ID: r.ID, LedgerID: r.LedgerID, CreatedBy: r.CreatedBy, Name: r.Name, Kind: string(r.Kind),
+		AccountID: r.AccountID, CategoryID: null.NewInt64(r.CategoryID, r.CategoryID != 0),
+		InvestmentID: null.NewInt64(r.InvestmentID, r.InvestmentID != 0), LoanID: null.NewInt64(r.LoanID, r.LoanID != 0),
+		EveryMonths: int16(r.EveryMonths), //nolint:gosec // validated as 1 to 12
+		StartsOn:    r.StartsOn, EndsOn: null.TimeFromPtr(r.EndsOn), AutoPost: r.AutoPost,
+	}
 }
 
 func toRule(r *models.RecurringRule) domain.RecurringRule {

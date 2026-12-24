@@ -1,14 +1,15 @@
+import AccountBalance from "@mui/icons-material/AccountBalance";
 import AccountBalanceWallet from "@mui/icons-material/AccountBalanceWallet";
 import Add from "@mui/icons-material/Add";
 import Celebration from "@mui/icons-material/Celebration";
+import Flag from "@mui/icons-material/Flag";
 import HomeIcon from "@mui/icons-material/Home";
 import Logout from "@mui/icons-material/Logout";
 import MoreHoriz from "@mui/icons-material/MoreHoriz";
 import PeopleIcon from "@mui/icons-material/People";
 import ReceiptLong from "@mui/icons-material/ReceiptLong";
 import Repeat from "@mui/icons-material/Repeat";
-import SavingsIcon from "@mui/icons-material/Savings";
-import School from "@mui/icons-material/School";
+import TrendingUp from "@mui/icons-material/TrendingUp";
 import {
   Alert, BottomNavigation, BottomNavigationAction, Box, Button, Drawer, Fab, LinearProgress, List, ListItemButton, ListItemIcon,
   ListItemText, Paper, Typography, useMediaQuery, useTheme,
@@ -21,23 +22,24 @@ import { EntryForm } from "./EntryForm";
 import { Accounts } from "./pages/Accounts";
 import { Entries } from "./pages/Entries";
 import { EventPage, Events } from "./pages/Events";
+import { Goals } from "./pages/Goals";
 import { Home } from "./pages/Home";
 import { InvestmentPage } from "./pages/InvestmentPage";
+import { Investments } from "./pages/Investments";
 import { Loans } from "./pages/Loans";
 import { Login } from "./pages/Login";
 import { People, PersonPage } from "./pages/People";
 import { Recurring } from "./pages/Recurring";
-import { Savings } from "./pages/Savings";
 
 const sidebarWidth = 240;
 const pages: [string, string, typeof Add][] = [
-  ["/", "Home", HomeIcon], ["/entries", "Entries", ReceiptLong], ["/savings", "Savings", SavingsIcon],
-  ["/accounts", "Accounts", AccountBalanceWallet], ["/people", "People", PeopleIcon], ["/events", "Events", Celebration],
-  ["/loans", "Loans", School], ["/recurring", "Recurring", Repeat],
+  ["/", "Home", HomeIcon], ["/entries", "Entries", ReceiptLong], ["/accounts", "Accounts", AccountBalanceWallet],
+  ["/investments", "Investments", TrendingUp], ["/goals", "Goals", Flag], ["/loans", "Loans", AccountBalance],
+  ["/people", "People", PeopleIcon], ["/events", "Events", Celebration], ["/recurring", "Recurring", Repeat],
 ];
 // A phone has room for these, and the rest are under More.
 const phonePages = 4;
-const widePages = ["/", "/savings"];
+const widePages = ["/", "/goals", "/investments"];
 
 export function App() {
   const accounts = useAccounts();
@@ -85,8 +87,9 @@ export function App() {
             <Route path="/" element={<Home onAdd={setAdding} />} />
             <Route path="/entries" element={<Entries />} />
             <Route path="/accounts" element={<Accounts />} />
-            <Route path="/savings" element={<Savings />} />
-            <Route path="/savings/:id" element={<InvestmentPage />} />
+            <Route path="/goals" element={<Goals />} />
+            <Route path="/investments" element={<Investments />} />
+            <Route path="/investments/:id" element={<InvestmentPage />} />
             <Route path="/loans" element={<Loans />} />
             <Route path="/people" element={<People />} />
             <Route path="/people/:id" element={<PersonPage />} />

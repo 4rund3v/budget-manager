@@ -53,7 +53,7 @@ func (s *Server) listRecurring(w http.ResponseWriter, r *http.Request, session s
 	writeJSON(w, http.StatusOK, out)
 }
 
-func (s *Server) addRecurring(w http.ResponseWriter, r *http.Request, session service.Session) {
+func readRule(w http.ResponseWriter, r *http.Request) (domain.RecurringRule, error) {
 	var body struct {
 		Name, Kind, Amount, StartsOn, EndsOn        string
 		AccountID, CategoryID, InvestmentID, LoanID int64
@@ -61,13 +61,11 @@ func (s *Server) addRecurring(w http.ResponseWriter, r *http.Request, session se
 		AutoPost                                    bool
 	}
 	if err := readJSON(w, r, &body); err != nil {
-		s.fail(w, r, err)
-		return
+		return domain.RecurringRule{}, err
 	}
 	first, err := parseAmountFrom(body.Amount, body.StartsOn)
 	if err != nil {
-		s.fail(w, r, err)
-		return
+		return domain.RecurringRule{}, err
 	}
 	rule := domain.RecurringRule{
 		Name: strings.TrimSpace(body.Name), Kind: domain.EntryKind(body.Kind), AccountID: body.AccountID,
@@ -77,13 +75,31 @@ func (s *Server) addRecurring(w http.ResponseWriter, r *http.Request, session se
 	if body.EndsOn != "" {
 		endsOn, err := parseDate(body.EndsOn)
 		if err != nil {
-			s.fail(w, r, err)
-			return
+			return domain.RecurringRule{}, err
 		}
 		rule.EndsOn = &endsOn
 	}
-	id, err := s.recurring.Add(r.Context(), session, rule)
+	return rule, nil
+}
+
+func (s *Server) addRecurring(w http.ResponseWriter, r *http.Request, session service.Session) {
+	rule, err := readRule(w, r)
+	var id int64
+	if err == nil {
+		id, err = s.recurring.Add(r.Context(), session, rule)
+	}
 	s.created(w, r, id, err)
+}
+
+func (s *Server) changeRecurring(w http.ResponseWriter, r *http.Request, session service.Session) {
+	rule, err := readRule(w, r)
+	if err == nil {
+		rule.ID, err = pathID(r)
+	}
+	if err == nil {
+		err = s.recurring.Change(r.Context(), session, rule)
+	}
+	s.done(w, r, err)
 }
 
 func (s *Server) changeRecurringAmount(w http.ResponseWriter, r *http.Request, session service.Session) {

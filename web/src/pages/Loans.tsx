@@ -6,7 +6,7 @@ import { AmountInput, DateInput, SelectInput, TextInput, toRupees } from "../fie
 import { FormDialog } from "../FormDialog";
 import { formatDate, formatRupees, today } from "../format";
 import { RuleDialog, intervals } from "./Recurring";
-import { Progress } from "./Savings";
+import { Progress } from "./Goals";
 
 const shortPlan = 6;
 

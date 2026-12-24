@@ -11,6 +11,8 @@ interface Props {
   onChange: (id: string) => void;
   options: { id: number; name: string }[];
   required?: boolean;
+  /** What leaving it empty means. */
+  none?: string;
   /** What a new item is called, such as "person". */
   noun: string;
   path: string;
@@ -19,7 +21,7 @@ interface Props {
 }
 
 /** A list to choose from that can also add an item, so nobody has to leave a half-filled form. */
-export function NameField({ label, value, onChange, options, required = false, noun, path, extra }: Props) {
+export function NameField({ label, value, onChange, options, required = false, none = "None", noun, path, extra }: Props) {
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState("");
   const client = useQueryClient();
@@ -36,7 +38,7 @@ export function NameField({ label, value, onChange, options, required = false, n
     <>
       <TextField select required={required} label={label} value={value}
         onChange={(e) => { if (e.target.value === addNew) setAdding(true); else onChange(e.target.value); }}>
-        {!required && <MenuItem value="">None</MenuItem>}
+        {!required && <MenuItem value="">{none}</MenuItem>}
         {options.map((o) => <MenuItem key={o.id} value={String(o.id)}>{o.name}</MenuItem>)}
         <MenuItem value={addNew} sx={{ color: "primary.main" }}>Add {noun}</MenuItem>
       </TextField>

@@ -4,8 +4,8 @@ import {
 } from "@mui/material";
 import { useState } from "react";
 import {
-  type Account, type AccountType, type Entry, type EntryInput, type EntryKind, type PaymentMethod,
-  errorText, useAccounts, useCategories, useChange, useEvents, useLoans, usePeople, useSavings,
+  type Account, type Entry, type EntryInput, type EntryKind,
+  errorText, methods, useAccounts, useCategories, useChange, useEvents, useLoans, usePeople, useSavings,
 } from "./api";
 import { SelectInput } from "./fields";
 import { NameField } from "./NameField";
@@ -14,7 +14,6 @@ import { today } from "./format";
 const kinds: [EntryKind, string][] = [
   ["expense", "Expense"], ["income", "Income"], ["transfer", "Transfer"], ["saving", "Saving"], ["cashback", "Cashback"], ["withdrawal", "Withdrawal"], ["adjustment", "Adjust"],
 ];
-const methods: Record<AccountType, PaymentMethod> = { bank: "upi", credit_card: "card", cash: "cash", wallet: "other" };
 
 const remembered = (key: string) => localStorage.getItem(`last-${key}`) ?? "";
 
@@ -133,7 +132,7 @@ export function EntryForm({ entry, preset, onClose }: EntryFormProps) {
             )}
             {isInvestment && (
               <SelectInput required label="Investment" value={investment} onChange={setInvestmentId} options={investments.map((i) => [String(i.id), i.name])}
-                help={investments.length === 0 ? "Add one on the Savings page first." : undefined} />
+                help={investments.length === 0 ? "Add one on the Investments page first." : undefined} />
             )}
             {isLoan && (
               <NameField label="Person" noun="person" path="/people" required value={person} onChange={setPersonId} options={people} />

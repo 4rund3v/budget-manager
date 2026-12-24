@@ -15,7 +15,7 @@ import (
 // CreateGoal adds a goal and returns its ID.
 func (s *Store) CreateGoal(ctx context.Context, ledgerID int64, g domain.Goal) (int64, error) {
 	row := models.Goal{
-		LedgerID: ledgerID, Name: g.Name, TargetAmount: null.NewInt64(int64(g.TargetAmount), g.TargetAmount != 0),
+		LedgerID: ledgerID, PersonID: null.NewInt64(g.PersonID, g.PersonID != 0), Name: g.Name, TargetAmount: null.NewInt64(int64(g.TargetAmount), g.TargetAmount != 0),
 		TargetDate: null.TimeFromPtr(g.TargetDate), Frequency: null.NewString(g.Frequency, g.Frequency != ""),
 	}
 	err := row.Insert(ctx, s.db, boil.Infer())
@@ -27,12 +27,13 @@ func (s *Store) UpdateGoal(ctx context.Context, ledgerID int64, g domain.Goal) e
 	changed, err := models.Goals(
 		models.GoalWhere.LedgerID.EQ(ledgerID), models.GoalWhere.ID.EQ(g.ID),
 	).UpdateAll(ctx, s.db, models.M{
+		models.GoalColumns.PersonID:     null.NewInt64(g.PersonID, g.PersonID != 0),
 		models.GoalColumns.Name:         g.Name,
 		models.GoalColumns.TargetAmount: null.NewInt64(int64(g.TargetAmount), g.TargetAmount != 0),
 		models.GoalColumns.TargetDate:   null.TimeFromPtr(g.TargetDate),
 		models.GoalColumns.Frequency:    null.NewString(g.Frequency, g.Frequency != ""),
 	})
-	return requireChange(changed, err)
+	return requireChange(changed, translate(err))
 }
 
 // Goals lists goals with their targets.
@@ -54,7 +55,7 @@ func (s *Store) Goals(ctx context.Context, ledgerID int64) ([]domain.Goal, error
 	goals := make([]domain.Goal, len(rows))
 	for i, r := range rows {
 		goals[i] = domain.Goal{
-			ID: r.ID, Name: r.Name, TargetAmount: domain.Rupees(r.TargetAmount.Int64),
+			ID: r.ID, PersonID: r.PersonID.Int64, Name: r.Name, TargetAmount: domain.Rupees(r.TargetAmount.Int64),
 			TargetDate: r.TargetDate.Ptr(), Frequency: r.Frequency.String, Targets: targets[r.ID],
 		}
 	}
@@ -139,7 +140,7 @@ func (s *Store) Valuations(ctx context.Context, ledgerID int64) ([]domain.Valuat
 func (s *Store) AddContribution(ctx context.Context, ledgerID int64, c domain.Contribution) error {
 	row := models.Contribution{
 		LedgerID: ledgerID, InvestmentID: c.InvestmentID, PersonID: null.NewInt64(c.PersonID, c.PersonID != 0),
-		Amount: int64(c.Amount), ContributedOn: c.On, Note: c.Note, ClientKey: c.ClientKey,
+		Amount: int64(c.Amount), ContributedOn: c.On, Note: c.Note, Opening: c.Opening, ClientKey: c.ClientKey,
 	}
 	err := translate(row.Insert(ctx, s.db, boil.Infer()))
 	if errors.Is(err, domain.ErrDuplicate) {
@@ -168,7 +169,7 @@ func (s *Store) Contributions(ctx context.Context, ledgerID int64) ([]domain.Con
 	for i, r := range rows {
 		contributions[i] = domain.Contribution{
 			ID: r.ID, InvestmentID: r.InvestmentID, PersonID: r.PersonID.Int64, Amount: domain.Rupees(r.Amount),
-			On: r.ContributedOn, Note: r.Note, ClientKey: r.ClientKey,
+			On: r.ContributedOn, Note: r.Note, Opening: r.Opening, ClientKey: r.ClientKey,
 		}
 	}
 	return contributions, nil

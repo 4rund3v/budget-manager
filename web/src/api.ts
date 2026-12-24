@@ -105,8 +105,13 @@ export interface RecurringRule {
   amounts: { from: string; amount: number }[];
 }
 
+/** The usual way to pay from each type of account. */
+export const methods: Record<AccountType, PaymentMethod> = { bank: "upi", credit_card: "card", cash: "cash", wallet: "other" };
+
 export interface Goal {
   id: number;
+  /** Whose goal it is. Missing means the user's own. */
+  personId?: number;
   name: string;
   targetAmount: number;
   targetDate?: string;
@@ -132,6 +137,8 @@ export interface Investment {
   invested: number;
   value: number;
   valuedOn: string;
+  /** What other people put in. */
+  shares: { personId: number; amount: number }[];
 }
 
 export interface Growth {
@@ -143,7 +150,7 @@ export interface Growth {
 
 export interface History {
   growth: Growth[];
-  contributions: { id: number; date: string; amount: number; personId?: number; note: string }[];
+  contributions: { id: number; date: string; amount: number; personId?: number; note: string; opening: boolean }[];
 }
 
 export interface Loan {
@@ -170,6 +177,8 @@ export interface Worth {
   cards: number;
   loans: number;
   total: number;
+  /** In other people's goals, so not part of the total. */
+  others: number;
 }
 
 export interface PendingItem {

@@ -8,7 +8,7 @@ import { formatRupees, today } from "../format";
 import { MonthPicker } from "../MonthPicker";
 import { Pending } from "../Pending";
 import { Reminders } from "../Reminders";
-import { Progress } from "./Savings";
+import { Progress } from "./Goals";
 
 // The chart library is large, so the numbers appear before it loads.
 const TrendChart = lazy(() => import("./TrendChart"));
@@ -54,7 +54,7 @@ export function Home({ onAdd }: { onAdd: (kind: EntryKind) => void }) {
           </section>
           {goals.length > 0 && (
             <section>
-              <SectionTitle title="Goals" link="/savings" action="Savings" />
+              <SectionTitle title="Goals" link="/goals" action="All goals" />
               <Paper variant="outlined" sx={{ p: 2 }}>
                 <Stack spacing={2}>
                   {goals.map((g) => (g.targetAmount > 0
@@ -116,7 +116,7 @@ function NetWorth() {
   const worth = useWorth().data;
   if (!worth) return <Skeleton variant="rounded" height={190} />;
   const parts: [string, number, string][] = [
-    ["Bank, wallets and cash", worth.accounts, "/accounts"], ["Investments", worth.investments, "/savings"],
+    ["Bank, wallets and cash", worth.accounts, "/accounts"], ["Investments", worth.investments, "/investments"],
     ["People", worth.people, "/people"], ["Credit cards", worth.cards, "/accounts"], ["Loans", worth.loans, "/loans"],
   ];
   return (
@@ -131,6 +131,9 @@ function NetWorth() {
           </Stack>
         ))}
       </Stack>
+      {worth.others !== 0 && (
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 1.5 }}>Not counted: {formatRupees(worth.others)} in other people&rsquo;s goals.</Typography>
+      )}
     </Paper>
   );
 }

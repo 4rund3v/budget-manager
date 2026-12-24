@@ -121,3 +121,57 @@ func TestSavingsStayInTheirLedger(t *testing.T) {
 		"amount": "1", "date": "2026-12-20", "clientKey": "20000000-0000-0000-0000-000000000001",
 	}, 400)
 }
+
+// Some of the money already in an investment may be someone else's.
+func TestOpeningShare(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	goal := w.send("POST", "/api/goals", map[string]any{"name": "Child", "frequency": "monthly"}, 201)["id"]
+	fund := w.send("POST", "/api/investments", map[string]any{
+		"name": "PPF", "goalId": goal, "openedOn": "2026-12-01", "openingInvested": 300000, "openingValue": 320000,
+	}, 201)["id"]
+	wife := w.send("POST", "/api/people", map[string]any{"name": "Wife"}, 201)["id"]
+	add := func(key, amount string, opening bool, want int) {
+		w.send("POST", fmt.Sprintf("/api/investments/%v/contributions", fund), map[string]any{
+			"amount": amount, "date": "2026-12-01", "personId": wife, "opening": opening, "clientKey": "30000000-0000-0000-0000-00000000000" + key,
+		}, want)
+	}
+	add("1", "200000", true, 204)
+	add("1", "200000", true, 204) // a retry
+	add("2", "100001", true, 400) // more than was put in
+	add("3", "5000", false, 204)
+	overview := w.send("GET", "/api/savings", nil, 200)
+	got := overview["investments"].([]any)[0].(map[string]any)
+	share := got["shares"].([]any)[0].(map[string]any)
+	if got["invested"] != 305000.0 || got["value"] != 325000.0 || share["amount"] != 205000.0 || share["personId"] != wife {
+		t.Errorf("investment = %v", got)
+	}
+	if saved := overview["goals"].([]any)[0].(map[string]any)["saved"]; saved != 5000.0 {
+		t.Errorf("saved this month = %v; want 5000", saved)
+	}
+}
+
+func TestSomeoneElsesGoalIsNotMyWorth(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	kid := w.send("POST", "/api/people", map[string]any{"name": "Kid"}, 201)["id"]
+	mine := w.send("POST", "/api/goals", map[string]any{"name": "Retirement"}, 201)["id"]
+	theirs := w.send("POST", "/api/goals", map[string]any{"name": "Child", "personId": kid}, 201)["id"]
+	w.send("POST", "/api/goals", map[string]any{"name": "Nobody", "personId": 999}, 400)
+	for goal, value := range map[any]int{mine: 9000, theirs: 1000} {
+		w.send("POST", "/api/investments", map[string]any{
+			"name": fmt.Sprint("Fund ", goal), "goalId": goal, "openedOn": "2026-12-01", "openingInvested": value, "openingValue": value,
+		}, 201)
+	}
+	check := func(investments, others float64) {
+		t.Helper()
+		if got := w.send("GET", "/api/worth", nil, 200); got["investments"] != investments || got["others"] != others || got["total"] != investments {
+			t.Errorf("worth = %v; want %v mine, %v theirs", got, investments, others)
+		}
+	}
+	check(9000, 1000)
+	path := fmt.Sprintf("/api/goals/%v", mine)
+	w.send("PUT", path, map[string]any{"name": "Retirement", "personId": 999}, 400)
+	w.send("PUT", path, map[string]any{"name": "Retirement", "personId": kid}, 204)
+	check(0, 10000)
+}

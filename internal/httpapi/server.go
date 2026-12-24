@@ -73,6 +73,7 @@ func New(auth *service.Auth, ledger *service.Ledger, recurring *service.Recurrin
 	mux.HandleFunc("DELETE /api/entries/{id}", s.private(s.removeEntry))
 	mux.HandleFunc("GET /api/recurring", s.private(s.listRecurring))
 	mux.HandleFunc("POST /api/recurring", s.private(s.addRecurring))
+	mux.HandleFunc("PUT /api/recurring/{id}", s.private(s.changeRecurring))
 	mux.HandleFunc("GET /api/recurring/pending", s.private(s.listPending))
 	mux.HandleFunc("POST /api/recurring/{id}/amounts", s.private(s.changeRecurringAmount))
 	mux.HandleFunc("POST /api/recurring/{id}/end", s.private(s.endRecurring))

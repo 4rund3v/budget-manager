@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { ApiError, type EntryInput, shouldRetry } from "./api";
 import { EntryForm, type EntryFormProps } from "./EntryForm";
-import { formatRupees, shiftMonth, today } from "./format";
+import { formatRupees, nextDate, shiftMonth, today } from "./format";
 
 const answers: Record<string, unknown> = {
   "/api/accounts": [
@@ -19,7 +19,7 @@ const answers: Record<string, unknown> = {
   "/api/loans": [],
   "/api/savings": {
     goals: [],
-    investments: [{ id: 40, goalId: 1, name: "PPF", platform: "SBI", openedOn: "2026-01-01", openingInvested: 0, openingValue: 0, archived: false, invested: 0, value: 0, valuedOn: "2026-01-01" }],
+    investments: [{ id: 40, goalId: 1, name: "PPF", platform: "SBI", openedOn: "2026-01-01", openingInvested: 0, openingValue: 0, archived: false, invested: 0, value: 0, valuedOn: "2026-01-01", shares: [] }],
   },
   "/api/people": [{ id: 20, name: "Ravi", openingBalance: 0, balance: 0 }],
   "/api/events": [
@@ -132,4 +132,11 @@ test("dates and money are formatted for India", () => {
   expect(shiftMonth("2026-12", 1)).toBe("2027-01");
   expect(shiftMonth("2027-01", -1)).toBe("2026-12");
   expect(formatRupees(150000)).toBe("₹1,50,000");
+});
+
+test("the next date follows the start day and the interval", () => {
+  expect(nextDate("2026-11-10", 1, "2026-12-24")).toBe("2027-01-10");
+  expect(nextDate("2026-11-10", 12, "2026-12-24")).toBe("2027-11-10");
+  expect(nextDate("2026-12-31", 1, "2027-02-01")).toBe("2027-02-28");
+  expect(nextDate("2027-03-05", 12, "2026-12-24")).toBe("2027-03-05");
 });

@@ -14,6 +14,7 @@
 <tr><th>Decision</th><th>Why</th><th>Cost</th><th>Revisit when</th></tr>
 <tr><td><strong>One service, not microservices</strong></td><td>One thing to deploy and debug; a transaction covers an entry and its audit row</td><td>Parts cannot scale separately</td><td>Separate teams need to release separately</td></tr>
 <tr><td><strong>PostgreSQL, not SQLite</strong></td><td>Strong constraints, already planned for the cluster</td><td>A server to run and back up</td><td>Unlikely</td></tr>
+<tr><td><strong>Single-entry, not double-entry</strong></td><td>Quick to enter and easy to read: an expense is one account and a category</td><td>The books cannot prove themselves complete, so a forgotten expense shows only when a balance is compared with the bank</td><td>Formal accounts are needed, such as for a business</td></tr>
 <tr><td><strong>Balances calculated on read</strong></td><td>Cannot drift from the entries</td><td>Slower as entries grow</td><td>Loading accounts feels slow</td></tr>
 <tr><td><strong>SQLBoiler for database access</strong></td><td>Typed queries checked by the compiler; SQL only in migrations</td><td>It is in maintenance mode, and models are bulky</td><td>It stops working with a new Go or PostgreSQL; Bob is the suggested successor</td></tr>
 <tr><td><strong>Reports as database views</strong></td><td>Generated models can read them, with no SQL in Go</td><td>Changing one needs a migration</td><td>Reports need options a view cannot take</td></tr>
@@ -27,6 +28,15 @@
 <tr><td><strong>Failed logins counted in memory</strong></td><td>No extra table or service</td><td>Resets on restart; works only with one copy of the service</td><td>A second copy runs</td></tr>
 <tr><td><strong>Envoy at the edge</strong></td><td>The owner's preference; good routing and metrics</td><td>More setup than using Traefik, which k3s includes</td><td>Its upkeep outweighs its use</td></tr>
 </table>
+<h2>Is the ledger zero-sum?</h2>
+<p>Not strictly. In double-entry bookkeeping every movement is recorded in two accounts, and groceries and salary are accounts too, so everything adds up to zero. Here a category is only a label.</p>
+<table>
+<tr><th>Movement</th><th>What changes</th><th>Adds up to zero?</th></tr>
+<tr><td>Transfer, such as paying a card bill</td><td>One account goes down and another goes up</td><td>Yes</td></tr>
+<tr><td>Saving</td><td>An account goes down and an investment goes up</td><td>Yes</td></tr>
+<tr><td>Expense or income</td><td>One account, with a category</td><td>No</td></tr>
+</table>
+<p>The check that double-entry gives for free is done by hand instead: compare each account with the bank once a month, and use Correct on the Accounts page if they differ.</p>
 <h2>Adding a decision</h2>
 <p>Add a row when a choice would be expensive to reverse or would surprise a new team member. If a decision changes, update its row and explain why.</p>
 </main>

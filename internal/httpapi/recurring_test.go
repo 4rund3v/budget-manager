@@ -88,3 +88,53 @@ func TestDueDateUsesLocalTime(t *testing.T) {
 		t.Errorf("got %d entries", got)
 	}
 }
+
+// A yearly bill entered as monthly by mistake.
+func TestChangeRecurringItem(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t) // 24 December 2026
+	rule := func(months int, startsOn, amount string) map[string]any {
+		return map[string]any{
+			"name": "Car insurance", "kind": "expense", "amount": amount, "accountId": w.bank, "categoryId": w.category("Rent"),
+			"everyMonths": months, "startsOn": startsOn, "autoPost": true,
+		}
+	}
+	entries := func() int { return len(w.items(fmt.Sprintf("/api/entries?category=%v", w.category("Rent")))) }
+	id := w.send("POST", "/api/recurring", rule(1, "2026-11-10", "12000"), 201)["id"]
+	path := fmt.Sprintf("/api/recurring/%v", id)
+	if got := entries(); got != 2 { // November and December
+		t.Fatalf("got %d entries; want 2", got)
+	}
+
+	w.send("PUT", path, rule(12, "2027-11-10", "13000"), 204)
+	w.clock.set("2027-11-09")
+	run := func() {
+		t.Helper()
+		if err := w.recurring.ProcessDue(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	run()
+	if got := entries(); got != 2 {
+		t.Errorf("got %d entries before the yearly date; want 2", got)
+	}
+	w.clock.set("2027-12-31")
+	run()
+	latest := w.items("/api/entries?month=2027-11")
+	if len(latest) != 1 || latest[0].(map[string]any)["amount"] != 13000.0 || entries() != 3 {
+		t.Errorf("November 2027 = %v", latest)
+	}
+
+	// Going back to monthly must not fill in the months in between.
+	w.send("PUT", path, rule(1, "2028-01-10", "1100"), 204)
+	run()
+	if got := entries(); got != 3 {
+		t.Errorf("got %d entries after going back to monthly; want 3", got)
+	}
+
+	w.send("PUT", path, rule(13, "2028-01-10", "1100"), 400)
+	wrongCategory := rule(1, "2028-01-10", "1100")
+	wrongCategory["categoryId"] = w.category("Salary")
+	w.send("PUT", path, wrongCategory, 400)
+	w.newUser("ravi").send("PUT", path, rule(1, "2028-01-10", "1100"), 404)
+}

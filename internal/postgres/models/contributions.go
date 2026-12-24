@@ -32,6 +32,7 @@ type Contribution struct {
 	ContributedOn time.Time  `boil:"contributed_on" json:"contributed_on" toml:"contributed_on" yaml:"contributed_on"`
 	Note          string     `boil:"note" json:"note" toml:"note" yaml:"note"`
 	ClientKey     string     `boil:"client_key" json:"client_key" toml:"client_key" yaml:"client_key"`
+	Opening       bool       `boil:"opening" json:"opening" toml:"opening" yaml:"opening"`
 
 	R *contributionR `boil:"-" json:"-" toml:"-" yaml:"-"`
 	L contributionL  `boil:"-" json:"-" toml:"-" yaml:"-"`
@@ -46,6 +47,7 @@ var ContributionColumns = struct {
 	ContributedOn string
 	Note          string
 	ClientKey     string
+	Opening       string
 }{
 	ID:            "id",
 	LedgerID:      "ledger_id",
@@ -55,6 +57,7 @@ var ContributionColumns = struct {
 	ContributedOn: "contributed_on",
 	Note:          "note",
 	ClientKey:     "client_key",
+	Opening:       "opening",
 }
 
 var ContributionTableColumns = struct {
@@ -66,6 +69,7 @@ var ContributionTableColumns = struct {
 	ContributedOn string
 	Note          string
 	ClientKey     string
+	Opening       string
 }{
 	ID:            "contributions.id",
 	LedgerID:      "contributions.ledger_id",
@@ -75,6 +79,7 @@ var ContributionTableColumns = struct {
 	ContributedOn: "contributions.contributed_on",
 	Note:          "contributions.note",
 	ClientKey:     "contributions.client_key",
+	Opening:       "contributions.opening",
 }
 
 // Generated where
@@ -126,6 +131,7 @@ var ContributionWhere = struct {
 	ContributedOn whereHelpertime_Time
 	Note          whereHelperstring
 	ClientKey     whereHelperstring
+	Opening       whereHelperbool
 }{
 	ID:            whereHelperint64{field: "\"contributions\".\"id\""},
 	LedgerID:      whereHelperint64{field: "\"contributions\".\"ledger_id\""},
@@ -135,6 +141,7 @@ var ContributionWhere = struct {
 	ContributedOn: whereHelpertime_Time{field: "\"contributions\".\"contributed_on\""},
 	Note:          whereHelperstring{field: "\"contributions\".\"note\""},
 	ClientKey:     whereHelperstring{field: "\"contributions\".\"client_key\""},
+	Opening:       whereHelperbool{field: "\"contributions\".\"opening\""},
 }
 
 // ContributionRels is where relationship names are stored.
@@ -174,9 +181,9 @@ func (r *contributionR) GetLedger() *Ledger {
 type contributionL struct{}
 
 var (
-	contributionAllColumns            = []string{"id", "ledger_id", "investment_id", "person_id", "amount", "contributed_on", "note", "client_key"}
+	contributionAllColumns            = []string{"id", "ledger_id", "investment_id", "person_id", "amount", "contributed_on", "note", "client_key", "opening"}
 	contributionColumnsWithoutDefault = []string{"ledger_id", "investment_id", "amount", "contributed_on", "client_key"}
-	contributionColumnsWithDefault    = []string{"id", "person_id", "note"}
+	contributionColumnsWithDefault    = []string{"id", "person_id", "note", "opening"}
 	contributionPrimaryKeyColumns     = []string{"id"}
 	contributionGeneratedColumns      = []string{"id"}
 )

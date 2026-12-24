@@ -30,6 +30,7 @@ type Goal struct {
 	TargetAmount null.Int64  `boil:"target_amount" json:"target_amount,omitempty" toml:"target_amount" yaml:"target_amount,omitempty"`
 	TargetDate   null.Time   `boil:"target_date" json:"target_date,omitempty" toml:"target_date" yaml:"target_date,omitempty"`
 	Frequency    null.String `boil:"frequency" json:"frequency,omitempty" toml:"frequency" yaml:"frequency,omitempty"`
+	PersonID     null.Int64  `boil:"person_id" json:"person_id,omitempty" toml:"person_id" yaml:"person_id,omitempty"`
 
 	R *goalR `boil:"-" json:"-" toml:"-" yaml:"-"`
 	L goalL  `boil:"-" json:"-" toml:"-" yaml:"-"`
@@ -42,6 +43,7 @@ var GoalColumns = struct {
 	TargetAmount string
 	TargetDate   string
 	Frequency    string
+	PersonID     string
 }{
 	ID:           "id",
 	LedgerID:     "ledger_id",
@@ -49,6 +51,7 @@ var GoalColumns = struct {
 	TargetAmount: "target_amount",
 	TargetDate:   "target_date",
 	Frequency:    "frequency",
+	PersonID:     "person_id",
 }
 
 var GoalTableColumns = struct {
@@ -58,6 +61,7 @@ var GoalTableColumns = struct {
 	TargetAmount string
 	TargetDate   string
 	Frequency    string
+	PersonID     string
 }{
 	ID:           "goals.id",
 	LedgerID:     "goals.ledger_id",
@@ -65,6 +69,7 @@ var GoalTableColumns = struct {
 	TargetAmount: "goals.target_amount",
 	TargetDate:   "goals.target_date",
 	Frequency:    "goals.frequency",
+	PersonID:     "goals.person_id",
 }
 
 // Generated where
@@ -76,6 +81,7 @@ var GoalWhere = struct {
 	TargetAmount whereHelpernull_Int64
 	TargetDate   whereHelpernull_Time
 	Frequency    whereHelpernull_String
+	PersonID     whereHelpernull_Int64
 }{
 	ID:           whereHelperint64{field: "\"goals\".\"id\""},
 	LedgerID:     whereHelperint64{field: "\"goals\".\"ledger_id\""},
@@ -83,6 +89,7 @@ var GoalWhere = struct {
 	TargetAmount: whereHelpernull_Int64{field: "\"goals\".\"target_amount\""},
 	TargetDate:   whereHelpernull_Time{field: "\"goals\".\"target_date\""},
 	Frequency:    whereHelpernull_String{field: "\"goals\".\"frequency\""},
+	PersonID:     whereHelpernull_Int64{field: "\"goals\".\"person_id\""},
 }
 
 // GoalRels is where relationship names are stored.
@@ -122,9 +129,9 @@ func (r *goalR) GetLedger() *Ledger {
 type goalL struct{}
 
 var (
-	goalAllColumns            = []string{"id", "ledger_id", "name", "target_amount", "target_date", "frequency"}
+	goalAllColumns            = []string{"id", "ledger_id", "name", "target_amount", "target_date", "frequency", "person_id"}
 	goalColumnsWithoutDefault = []string{"ledger_id", "name"}
-	goalColumnsWithDefault    = []string{"id", "target_amount", "target_date", "frequency"}
+	goalColumnsWithDefault    = []string{"id", "target_amount", "target_date", "frequency", "person_id"}
 	goalPrimaryKeyColumns     = []string{"id"}
 	goalGeneratedColumns      = []string{"id"}
 )

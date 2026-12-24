@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"slices"
 	"time"
 	"unicode/utf8"
 
@@ -50,6 +51,13 @@ type GoalStatus struct {
 type InvestmentStatus struct {
 	domain.Investment
 	domain.Position
+	Shares []Share
+}
+
+// Share is how much of the money put in came from another person.
+type Share struct {
+	PersonID int64
+	Amount   domain.Rupees
 }
 
 // AddGoal validates and stores a goal.
@@ -128,7 +136,33 @@ func (v *Savings) AddContribution(ctx context.Context, s Session, c domain.Contr
 	if utf8.RuneCountInString(c.Note) > maxNoteLength {
 		return ErrNoteTooLong
 	}
+	if c.Opening {
+		if err := v.checkOpeningShare(ctx, s, c); err != nil {
+			return err
+		}
+	}
 	return v.store.AddContribution(ctx, s.LedgerID, c)
+}
+
+func (v *Savings) checkOpeningShare(ctx context.Context, s Session, c domain.Contribution) error {
+	investment, err := v.find(ctx, s, c.InvestmentID)
+	if err != nil {
+		return err
+	}
+	existing, err := v.store.Contributions(ctx, s.LedgerID)
+	if err != nil {
+		return err
+	}
+	total := c.Amount
+	for _, e := range existing {
+		if e.InvestmentID == c.InvestmentID && e.Opening && e.ClientKey != c.ClientKey {
+			total += e.Amount
+		}
+	}
+	if total > investment.OpeningInvested {
+		return domain.ErrOpeningShare
+	}
+	return nil
 }
 
 // RemoveContribution deletes a contribution.
@@ -150,14 +184,14 @@ func (v *Savings) Overview(ctx context.Context, s Session) ([]GoalStatus, []Inve
 	if err != nil {
 		return nil, nil, err
 	}
-	flows, _, err := v.flows(ctx, s)
+	flows, contributions, err := v.flows(ctx, s)
 	if err != nil {
 		return nil, nil, err
 	}
 
 	statuses := make([]InvestmentStatus, len(investments))
 	for i, investment := range investments {
-		statuses[i] = InvestmentStatus{investment, investment.Position(flows, values)}
+		statuses[i] = InvestmentStatus{investment, investment.Position(flows, values), shares(investment, contributions)}
 	}
 	goalStatuses := make([]GoalStatus, len(goals))
 	for i, g := range goals {
@@ -178,6 +212,24 @@ func (v *Savings) Overview(ctx context.Context, s Session) ([]GoalStatus, []Inve
 		goalStatuses[i] = status
 	}
 	return goalStatuses, statuses, nil
+}
+
+// shares adds up what each other person put into an investment, in order of first appearance.
+func shares(i domain.Investment, contributions []domain.Contribution) []Share {
+	var list []Share
+	for _, c := range contributions {
+		counted := c.Opening || !c.On.Before(i.OpenedOn)
+		if c.InvestmentID != i.ID || c.PersonID == 0 || !counted {
+			continue
+		}
+		at := slices.IndexFunc(list, func(s Share) bool { return s.PersonID == c.PersonID })
+		if at < 0 {
+			list = append(list, Share{PersonID: c.PersonID})
+			at = len(list) - 1
+		}
+		list[at].Amount += c.Amount
+	}
+	return list
 }
 
 // History returns an investment's growth, oldest first, and its outside contributions.
@@ -218,6 +270,9 @@ func (v *Savings) flows(ctx context.Context, s Session) ([]domain.Flow, []domain
 		flows = append(flows, domain.Flow{InvestmentID: e.InvestmentID, On: e.OccurredOn, Amount: -e.BalanceEffect(e.AccountID)})
 	}
 	for _, c := range contributions {
+		if c.Opening {
+			continue
+		}
 		flows = append(flows, domain.Flow{InvestmentID: c.InvestmentID, On: c.On, Amount: c.Amount})
 	}
 	return flows, contributions, nil

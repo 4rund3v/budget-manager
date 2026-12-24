@@ -74,10 +74,10 @@ erDiagram
 <tr><td><code>recurring_rules</code></td><td>Salary, rent, bills</td><td>Fixed items post themselves; variable ones wait for an amount</td></tr>
 <tr><td><code>recurring_amounts</code></td><td>Amount from a given date</td><td>A raise adds a row and leaves the past alone</td></tr>
 <tr><td><code>recurring_occurrences</code></td><td>One row per due date</td><td>Prevents posting twice</td></tr>
-<tr><td><code>goals</code>, <code>goal_targets</code></td><td>What you save for, and the plan</td><td>A target applies from a period onwards, or <code>once</code></td></tr>
+<tr><td><code>goals</code>, <code>goal_targets</code></td><td>What you save for, and the plan</td><td><code>person_id</code> is whose goal it is, or empty for your own. A target applies from a period onwards, or <code>once</code></td></tr>
 <tr><td><code>investments</code></td><td>A holding on one platform</td><td><code>goal_id</code> is required, so each has exactly one goal</td></tr>
 <tr><td><code>investment_values</code></td><td>What it was worth on a day</td><td>One value a day; entering another replaces it</td></tr>
-<tr><td><code>contributions</code></td><td>Money that skipped your accounts</td><td>No person means salary or an employer</td></tr>
+<tr><td><code>contributions</code></td><td>Money that skipped your accounts</td><td>No person means salary or an employer. <code>opening</code> marks a share of the first amount, which adds nothing</td></tr>
 <tr><td><code>loans</code>, <code>loan_disbursements</code></td><td>Terms, and the money borrowed</td><td><code>rate</code> is in hundredths of a percent; what is owed is calculated, never stored</td></tr>
 <tr><td><code>audit_log</code></td><td>Before and after copies</td><td>Outlives a deleted entry, so it has no foreign key to entries</td></tr>
 </table>

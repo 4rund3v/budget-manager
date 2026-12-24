@@ -11,6 +11,7 @@ var (
 	ErrFrequency         = ValidationError("plan must be monthly, yearly or empty")
 	ErrInvalidInvestment = ValidationError("investment needs a name of up to 60 characters, a goal and a start date")
 	ErrInvalidValue      = ValidationError("value must be between 0 and 1,000,000,000")
+	ErrOpeningShare      = ValidationError("the shares cannot add up to more than the first amount put in")
 	ErrValueTooEarly     = ValidationError("a value cannot be older than the investment's start here")
 )
 
@@ -25,7 +26,9 @@ const financialYearStart = time.April
 
 // Goal is something the user saves for.
 type Goal struct {
-	ID           int64
+	ID int64
+	// PersonID is whose money the goal holds. Zero means the user's own.
+	PersonID     int64
 	Name         string
 	TargetAmount Rupees
 	TargetDate   *time.Time
@@ -142,7 +145,9 @@ type Contribution struct {
 	Amount       Rupees
 	On           time.Time
 	Note         string
-	ClientKey    string
+	// Opening means it is a share of the investment's opening amount, not new money.
+	Opening   bool
+	ClientKey string
 }
 
 // Position is where an investment stands.

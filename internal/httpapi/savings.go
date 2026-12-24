@@ -17,6 +17,7 @@ type targetJSON struct {
 
 type goalJSON struct {
 	ID           int64        `json:"id"`
+	PersonID     int64        `json:"personId,omitempty"`
 	Name         string       `json:"name"`
 	TargetAmount int64        `json:"targetAmount"`
 	TargetDate   string       `json:"targetDate,omitempty"`
@@ -29,18 +30,24 @@ type goalJSON struct {
 	Value        int64        `json:"value"`
 }
 
+type shareJSON struct {
+	PersonID int64 `json:"personId"`
+	Amount   int64 `json:"amount"`
+}
+
 type investmentJSON struct {
-	ID              int64  `json:"id"`
-	GoalID          int64  `json:"goalId"`
-	Name            string `json:"name"`
-	Platform        string `json:"platform"`
-	OpenedOn        string `json:"openedOn"`
-	OpeningInvested int64  `json:"openingInvested"`
-	OpeningValue    int64  `json:"openingValue"`
-	Archived        bool   `json:"archived"`
-	Invested        int64  `json:"invested"`
-	Value           int64  `json:"value"`
-	ValuedOn        string `json:"valuedOn"`
+	ID              int64       `json:"id"`
+	GoalID          int64       `json:"goalId"`
+	Name            string      `json:"name"`
+	Platform        string      `json:"platform"`
+	OpenedOn        string      `json:"openedOn"`
+	OpeningInvested int64       `json:"openingInvested"`
+	OpeningValue    int64       `json:"openingValue"`
+	Archived        bool        `json:"archived"`
+	Invested        int64       `json:"invested"`
+	Value           int64       `json:"value"`
+	ValuedOn        string      `json:"valuedOn"`
+	Shares          []shareJSON `json:"shares"`
 }
 
 func (s *Server) listSavings(w http.ResponseWriter, r *http.Request, session service.Session) {
@@ -55,7 +62,7 @@ func (s *Server) listSavings(w http.ResponseWriter, r *http.Request, session ser
 	}{make([]goalJSON, len(goals)), make([]investmentJSON, len(investments))}
 	for i, g := range goals {
 		out.Goals[i] = goalJSON{
-			ID: g.ID, Name: g.Name, TargetAmount: int64(g.TargetAmount), Frequency: g.Frequency,
+			ID: g.ID, PersonID: g.PersonID, Name: g.Name, TargetAmount: int64(g.TargetAmount), Frequency: g.Frequency,
 			Targets: make([]targetJSON, len(g.Targets)), PeriodStart: g.PeriodStart.Format(time.DateOnly),
 			Planned: int64(g.Planned), Saved: int64(g.Saved), Invested: int64(g.Invested), Value: int64(g.Value),
 		}
@@ -69,7 +76,10 @@ func (s *Server) listSavings(w http.ResponseWriter, r *http.Request, session ser
 	for i, v := range investments {
 		out.Investments[i] = investmentJSON{
 			v.ID, v.GoalID, v.Name, v.Platform, v.OpenedOn.Format(time.DateOnly), int64(v.OpeningInvested),
-			int64(v.OpeningValue), v.Archived, int64(v.Invested), int64(v.Value), v.ValuedOn.Format(time.DateOnly),
+			int64(v.OpeningValue), v.Archived, int64(v.Invested), int64(v.Value), v.ValuedOn.Format(time.DateOnly), make([]shareJSON, len(v.Shares)),
+		}
+		for j, share := range v.Shares {
+			out.Investments[i].Shares[j] = shareJSON{share.PersonID, int64(share.Amount)}
 		}
 	}
 	writeJSON(w, http.StatusOK, out)
@@ -78,12 +88,12 @@ func (s *Server) listSavings(w http.ResponseWriter, r *http.Request, session ser
 func readGoal(w http.ResponseWriter, r *http.Request) (domain.Goal, error) {
 	var body struct {
 		Name, TargetDate, Frequency string
-		TargetAmount                int64
+		TargetAmount, PersonID      int64
 	}
 	if err := readJSON(w, r, &body); err != nil {
 		return domain.Goal{}, err
 	}
-	goal := domain.Goal{Name: strings.TrimSpace(body.Name), TargetAmount: domain.Rupees(body.TargetAmount), Frequency: body.Frequency}
+	goal := domain.Goal{PersonID: body.PersonID, Name: strings.TrimSpace(body.Name), TargetAmount: domain.Rupees(body.TargetAmount), Frequency: body.Frequency}
 	if body.TargetDate != "" {
 		date, err := parseDate(body.TargetDate)
 		if err != nil {
@@ -195,6 +205,7 @@ func (s *Server) addContribution(w http.ResponseWriter, r *http.Request, session
 	var body struct {
 		Amount, Date, Note, ClientKey string
 		PersonID                      int64
+		Opening                       bool
 	}
 	id, err := pathID(r)
 	if err == nil {
@@ -207,7 +218,7 @@ func (s *Server) addContribution(w http.ResponseWriter, r *http.Request, session
 	if err == nil {
 		err = s.savings.AddContribution(r.Context(), session, domain.Contribution{
 			InvestmentID: id, PersonID: body.PersonID, Amount: from.Amount, On: from.From,
-			Note: strings.TrimSpace(body.Note), ClientKey: body.ClientKey,
+			Note: strings.TrimSpace(body.Note), Opening: body.Opening, ClientKey: body.ClientKey,
 		})
 	}
 	s.done(w, r, err)
@@ -234,6 +245,7 @@ type contributionJSON struct {
 	Amount   int64  `json:"amount"`
 	PersonID int64  `json:"personId,omitempty"`
 	Note     string `json:"note"`
+	Opening  bool   `json:"opening"`
 }
 
 func (s *Server) investmentHistory(w http.ResponseWriter, r *http.Request, session service.Session) {
@@ -255,7 +267,7 @@ func (s *Server) investmentHistory(w http.ResponseWriter, r *http.Request, sessi
 		out.Growth[i] = growthJSON{g.On.Format(time.DateOnly), int64(g.Value), int64(g.Added), int64(g.Gain)}
 	}
 	for i, c := range contributions {
-		out.Contributions[i] = contributionJSON{c.ID, c.On.Format(time.DateOnly), int64(c.Amount), c.PersonID, c.Note}
+		out.Contributions[i] = contributionJSON{c.ID, c.On.Format(time.DateOnly), int64(c.Amount), c.PersonID, c.Note, c.Opening}
 	}
 	writeJSON(w, http.StatusOK, out)
 }

@@ -143,6 +143,6 @@ func (s *Server) worth(w http.ResponseWriter, r *http.Request, session service.S
 	}
 	writeJSON(w, http.StatusOK, map[string]int64{
 		"accounts": int64(worth.Accounts), "investments": int64(worth.Investments), "people": int64(worth.People),
-		"cards": int64(worth.Cards), "loans": int64(worth.Loans), "total": int64(worth.Total()),
+		"cards": int64(worth.Cards), "loans": int64(worth.Loans), "total": int64(worth.Total()), "others": int64(worth.Others),
 	})
 }

@@ -29,7 +29,8 @@ type Icon = typeof Bolt;
 // The first pattern that matches a category's name wins, so new categories often get one too.
 const byName: [RegExp, Icon, string][] = [
   [/salary|income/i, Payments, "#008a17"],
-  [/lent|loan|borrow|repay|emi/i, Handshake, "#6a4ce2"],
+  [/loan|\bemi\b/i, AccountBalance, "#6a4ce2"],
+  [/lent|borrow|repay/i, Handshake, "#6a4ce2"],
   [/grocer/i, LocalGroceryStore, "#008a17"],
   [/food|restaurant|dining/i, Restaurant, "#d9581a"],
   [/insurance/i, HealthAndSafety, "#257de0"],

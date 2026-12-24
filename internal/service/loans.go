@@ -97,10 +97,12 @@ func (l *Loans) List(ctx context.Context, s Session) ([]LoanStanding, error) {
 // Worth is what the user owns less what they owe.
 type Worth struct {
 	Accounts    domain.Rupees // bank, wallets and cash
-	Investments domain.Rupees
+	Investments domain.Rupees // in the user's own goals
 	People      domain.Rupees // owed to the user, less what they owe
 	Cards       domain.Rupees // zero or negative
 	Loans       domain.Rupees // zero or negative
+	// Others is in goals that belong to other people, so it is not part of the total.
+	Others domain.Rupees
 }
 
 // Total is the net worth.
@@ -129,12 +131,16 @@ func NetWorth(ctx context.Context, s Session, ledger *Ledger, savings *Savings, 
 	for _, p := range people {
 		w.People += p.Balance
 	}
-	_, investments, err := savings.Overview(ctx, s)
+	goals, _, err := savings.Overview(ctx, s)
 	if err != nil {
 		return w, err
 	}
-	for _, i := range investments {
-		w.Investments += i.Value
+	for _, g := range goals {
+		if g.PersonID == 0 {
+			w.Investments += g.Value
+		} else {
+			w.Others += g.Value
+		}
 	}
 	standings, err := loans.List(ctx, s)
 	if err != nil {
