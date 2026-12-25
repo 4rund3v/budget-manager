@@ -21,7 +21,10 @@ export interface Category {
   name: string;
   kind: "income" | "expense";
   isLoan: boolean;
+  isSalary?: boolean;
   archived: boolean;
+  /** The app looks it up by name, so it cannot be renamed. */
+  nameIsFixed?: boolean;
 }
 
 export interface Entry {

@@ -42,6 +42,12 @@ export function shiftMonth(month: string, by: number): string {
   return `${moved.getUTCFullYear()}-${pad(moved.getUTCMonth() + 1)}`;
 }
 
+/** The month a date counts towards. The server uses the same rule: salary and savings from the 25th are for the next month. */
+export function monthFor(date: string, early: boolean): string {
+  const month = date.slice(0, 7);
+  return early && Number(date.slice(8)) >= 25 ? shiftMonth(month, 1) : month;
+}
+
 const inUTC = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-IN", { ...options, timeZone: "UTC" });
 const longMonth = inUTC({ month: "long", year: "numeric" });
 const shortMonth = inUTC({ month: "short", year: "2-digit" });

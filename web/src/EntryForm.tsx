@@ -10,7 +10,7 @@ import {
 import { inOrder, mainCategories } from "./categories";
 import { MonthInput, SelectInput } from "./fields";
 import { NameField } from "./NameField";
-import { today } from "./format";
+import { monthFor, today } from "./format";
 
 const kinds: [EntryKind, string][] = [
   ["expense", "Expense"], ["income", "Income"], ["transfer", "Transfer"], ["saving", "Saving"], ["cashback", "Cashback"], ["withdrawal", "Withdrawal"], ["adjustment", "Adjust"],
@@ -70,6 +70,8 @@ export function EntryForm({ entry, preset, onClose }: EntryFormProps) {
   // During a trip the last event stays chosen. After it ends, it no longer is.
   const usable = events.filter((e) => entry !== undefined || preset?.eventId === e.id || eventId !== remembered("event") || !e.endsOn || e.endsOn >= today());
   const event = known(eventId, usable);
+
+  const usualMonth = monthFor(date, kind === "saving" || (kind === "income" && categories.some((c) => String(c.id) === category && c.isSalary === true)));
 
   const save = () => {
     const type = accounts.find((a) => String(a.id) === account)?.type ?? "bank";
@@ -144,8 +146,8 @@ export function EntryForm({ entry, preset, onClose }: EntryFormProps) {
               onChange={(e) => { setDate(e.target.value); setMonth(""); }} />
             <NameField label="Event" noun="event" path="/events" extra={{ startsOn: date }} value={event} onChange={setEventId} options={events} />
             <TextField label="Note" value={note} onChange={(e) => setNote(e.target.value)} slotProps={{ htmlInput: { maxLength: 500 } }} />
-            <MonthInput label="Counts towards" value={month} onChange={setMonth}
-              help={month ? undefined : "Chosen from the date. From the 25th, salary and savings count for next month."} />
+            <MonthInput label="Counts towards" value={month || usualMonth} onChange={setMonth}
+              help={usualMonth === date.slice(0, 7) ? undefined : "From the 25th, salary and savings count for the next month."} />
             {change.error && <Alert severity="error">{errorText(change.error)}</Alert>}
           </Stack>
         </DialogContent>

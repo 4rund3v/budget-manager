@@ -3,6 +3,7 @@ package httpapi
 import (
 	"errors"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -107,6 +108,8 @@ type categoryJSON struct {
 	IsSalary bool   `json:"isSalary"`
 	IsLoan   bool   `json:"isLoan"`
 	Archived bool   `json:"archived"`
+	// NameIsFixed means that the category cannot be renamed.
+	NameIsFixed bool `json:"nameIsFixed"`
 }
 
 func (s *Server) listCategories(w http.ResponseWriter, r *http.Request, session service.Session) {
@@ -117,7 +120,7 @@ func (s *Server) listCategories(w http.ResponseWriter, r *http.Request, session 
 	}
 	out := make([]categoryJSON, len(categories))
 	for i, c := range categories {
-		out[i] = categoryJSON{c.ID, c.ParentID, c.Name, string(c.Kind), c.IsSalary, c.IsLoan, c.Archived}
+		out[i] = categoryJSON{c.ID, c.ParentID, c.Name, string(c.Kind), c.IsSalary, c.IsLoan, c.Archived, c.NameIsFixed()}
 	}
 	writeJSON(w, http.StatusOK, out)
 }
@@ -138,14 +141,32 @@ func (s *Server) addCategory(w http.ResponseWriter, r *http.Request, session ser
 	s.created(w, r, id, err)
 }
 
-func (s *Server) moveCategory(w http.ResponseWriter, r *http.Request, session service.Session) {
-	var body struct{ ParentID int64 }
+// removeCategory takes the category that gets the entries as "moveTo" in the query.
+func (s *Server) removeCategory(w http.ResponseWriter, r *http.Request, session service.Session) {
+	id, err := pathID(r)
+	var moveTo int64
+	if to := r.URL.Query().Get("moveTo"); err == nil && to != "" {
+		if moveTo, err = strconv.ParseInt(to, 10, 64); err != nil {
+			err = domain.ErrInvalidReference
+		}
+	}
+	if err == nil {
+		err = s.ledger.RemoveCategory(r.Context(), session, id, moveTo)
+	}
+	s.done(w, r, err)
+}
+
+func (s *Server) changeCategory(w http.ResponseWriter, r *http.Request, session service.Session) {
+	var body struct {
+		Name     string
+		ParentID int64
+	}
 	id, err := pathID(r)
 	if err == nil {
 		err = readJSON(w, r, &body)
 	}
 	if err == nil {
-		err = s.ledger.MoveCategory(r.Context(), session, id, body.ParentID)
+		err = s.ledger.ChangeCategory(r.Context(), session, id, strings.TrimSpace(body.Name), body.ParentID)
 	}
 	s.done(w, r, err)
 }

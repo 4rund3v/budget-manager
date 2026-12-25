@@ -15,7 +15,7 @@ const answers: Record<string, unknown> = {
   "/api/categories": [
     { id: 10, name: "Food", kind: "expense", isLoan: false, archived: false },
     { id: 13, parentId: 10, name: "Bakery", kind: "expense", isLoan: false, archived: false },
-    { id: 11, name: "Salary", kind: "income", isLoan: false, archived: false },
+    { id: 11, name: "Salary", kind: "income", isLoan: false, isSalary: true, archived: false },
     { id: 12, name: "Lent", kind: "expense", isLoan: true, archived: false },
   ],
   "/api/loans": [],
@@ -149,4 +149,15 @@ test("category parts follow their group", () => {
   const general = { categoryId: 10, within: [] };
   expect(divisions({ categoryId: 10, within: [general] })).toEqual([]);
   expect(divisions({ categoryId: 10, within: [general, { categoryId: 13, within: [] }] })).toHaveLength(2);
+});
+
+test("the month is filled in from the date and kind", async () => {
+  show({ preset: { kind: "expense", date: "2026-12-29", amount: 10 } });
+  expect(screen.getByLabelText(/Counts towards/)).toHaveProperty("value", "2026-12");
+  await userEvent.click(screen.getByRole("button", { name: "Saving" }));
+  expect(screen.getByLabelText(/Counts towards/)).toHaveProperty("value", "2027-01");
+  await userEvent.click(screen.getByRole("button", { name: "Income" }));
+  expect(screen.getByLabelText(/Counts towards/)).toHaveProperty("value", "2026-12");
+  await choose(/Category/, "Salary");
+  expect(screen.getByLabelText(/Counts towards/)).toHaveProperty("value", "2027-01");
 });

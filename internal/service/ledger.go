@@ -4,6 +4,7 @@ package service
 
 import (
 	"context"
+	"slices"
 	"time"
 	"unicode/utf8"
 
@@ -31,7 +32,8 @@ type LedgerStore interface {
 	Accounts(ctx context.Context, ledgerID int64) ([]domain.Account, error)
 	CreateCategory(ctx context.Context, ledgerID int64, c domain.Category) (int64, error)
 	Categories(ctx context.Context, ledgerID int64) ([]domain.Category, error)
-	SetCategoryParent(ctx context.Context, ledgerID, id, parentID int64) error
+	UpdateCategory(ctx context.Context, ledgerID int64, c domain.Category) error
+	DeleteCategory(ctx context.Context, ledgerID, userID, id, moveTo int64) error
 	CreateEntry(ctx context.Context, ledgerID, userID int64, e domain.EntryRecord) (int64, error)
 	UpdateEntry(ctx context.Context, ledgerID, userID int64, e domain.EntryRecord) error
 	DeleteEntry(ctx context.Context, ledgerID, userID, entryID int64) error
@@ -86,21 +88,56 @@ func (l *Ledger) AddCategory(ctx context.Context, s Session, c domain.Category) 
 	return l.store.CreateCategory(ctx, s.LedgerID, c)
 }
 
-// MoveCategory makes a category part of another one, or a main category if parentID is zero.
-func (l *Ledger) MoveCategory(ctx context.Context, s Session, id, parentID int64) error {
+// ChangeCategory renames a category and makes it part of another one, or a main category if
+// parentID is zero.
+func (l *Ledger) ChangeCategory(ctx context.Context, s Session, id int64, name string, parentID int64) error {
 	categories, err := l.store.Categories(ctx, s.LedgerID)
 	if err != nil {
 		return err
 	}
-	for _, c := range categories {
-		if c.ID == id {
-			if err := l.checkParent(ctx, s, c, parentID); err != nil {
-				return err
-			}
-			return l.store.SetCategoryParent(ctx, s.LedgerID, id, parentID)
-		}
+	at := slices.IndexFunc(categories, func(c domain.Category) bool { return c.ID == id })
+	if at < 0 {
+		return domain.ErrNotFound
 	}
-	return domain.ErrNotFound
+	c := categories[at]
+	if name != c.Name && c.NameIsFixed() {
+		return domain.ErrCategoryName
+	}
+	c.Name, c.ParentID = name, parentID
+	if err := c.Validate(); err != nil {
+		return err
+	}
+	if err := l.checkParent(ctx, s, c, parentID); err != nil {
+		return err
+	}
+	return l.store.UpdateCategory(ctx, s.LedgerID, c)
+}
+
+// RemoveCategory deletes a category. Its entries and recurring items move to another one,
+// which is needed only if there are any.
+func (l *Ledger) RemoveCategory(ctx context.Context, s Session, id, moveTo int64) error {
+	categories, err := l.store.Categories(ctx, s.LedgerID)
+	if err != nil {
+		return err
+	}
+	find := func(id int64) *domain.Category {
+		at := slices.IndexFunc(categories, func(c domain.Category) bool { return c.ID == id })
+		if at < 0 {
+			return nil
+		}
+		return &categories[at]
+	}
+	category, target := find(id), find(moveTo)
+	if category == nil {
+		return domain.ErrNotFound
+	}
+	if moveTo != 0 && target == nil {
+		return domain.ErrInvalidReference
+	}
+	if err := category.CanDelete(target, categories); err != nil {
+		return err
+	}
+	return l.store.DeleteCategory(ctx, s.LedgerID, s.UserID, id, moveTo)
 }
 
 func (l *Ledger) checkParent(ctx context.Context, s Session, c domain.Category, parentID int64) error {

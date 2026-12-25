@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"database/sql"
 
 	"budget-manager/internal/domain"
 	"budget-manager/internal/postgres/models"
@@ -69,19 +70,66 @@ func (s *Store) CreateCategory(ctx context.Context, ledgerID int64, c domain.Cat
 	return row.ID, translate(err)
 }
 
-// SetCategoryParent makes a category part of another one, or of none if parentID is zero.
-func (s *Store) SetCategoryParent(ctx context.Context, ledgerID, id, parentID int64) error {
+// UpdateCategory changes a category's name and the one it is part of.
+func (s *Store) UpdateCategory(ctx context.Context, ledgerID int64, c domain.Category) error {
 	changed, err := models.Categories(
-		models.CategoryWhere.LedgerID.EQ(ledgerID), models.CategoryWhere.ID.EQ(id),
-	).UpdateAll(ctx, s.db, models.M{models.CategoryColumns.ParentID: null.NewInt64(parentID, parentID != 0)})
+		models.CategoryWhere.LedgerID.EQ(ledgerID), models.CategoryWhere.ID.EQ(c.ID),
+	).UpdateAll(ctx, s.db, models.M{
+		models.CategoryColumns.Name:     c.Name,
+		models.CategoryColumns.ParentID: null.NewInt64(c.ParentID, c.ParentID != 0),
+	})
 	return requireChange(changed, translate(err))
+}
+
+// DeleteCategory removes a category after moving its entries and recurring items to another
+// one. Each moved entry is recorded in the audit log.
+func (s *Store) DeleteCategory(ctx context.Context, ledgerID, userID, id, moveTo int64) error {
+	return s.inTx(ctx, func(tx *sql.Tx) error {
+		entries, err := models.Entries(
+			models.EntryWhere.LedgerID.EQ(ledgerID), models.EntryWhere.CategoryID.EQ(null.Int64From(id)), qm.For("UPDATE"),
+		).All(ctx, tx)
+		if err != nil {
+			return err
+		}
+		rules := models.RecurringRules(
+			models.RecurringRuleWhere.LedgerID.EQ(ledgerID), models.RecurringRuleWhere.CategoryID.EQ(null.Int64From(id)),
+		)
+		used, err := rules.Exists(ctx, tx)
+		if err != nil {
+			return err
+		}
+		if moveTo == 0 && (used || len(entries) > 0) {
+			return domain.ErrCategoryInUse
+		}
+		for _, row := range entries {
+			before := *row
+			row.CategoryID = null.Int64From(moveTo)
+			if _, err := row.Update(ctx, tx, boil.Whitelist(models.EntryColumns.CategoryID)); err != nil {
+				return err
+			}
+			if err := audit(ctx, tx, userID, "update", &before, row); err != nil {
+				return err
+			}
+		}
+		if used {
+			if _, err := models.RecurringRules(
+				models.RecurringRuleWhere.LedgerID.EQ(ledgerID), models.RecurringRuleWhere.CategoryID.EQ(null.Int64From(id)),
+			).UpdateAll(ctx, tx, models.M{models.RecurringRuleColumns.CategoryID: moveTo}); err != nil {
+				return err
+			}
+		}
+		deleted, err := models.Categories(
+			models.CategoryWhere.LedgerID.EQ(ledgerID), models.CategoryWhere.ID.EQ(id),
+		).DeleteAll(ctx, tx)
+		return requireChange(deleted, translate(err))
+	})
 }
 
 // Categories lists the categories of a ledger.
 func (s *Store) Categories(ctx context.Context, ledgerID int64) ([]domain.Category, error) {
 	rows, err := models.Categories(
 		models.CategoryWhere.LedgerID.EQ(ledgerID),
-		qm.OrderBy("archived, kind, name"),
+		qm.OrderBy("archived, kind, lower(name)"),
 	).All(ctx, s.db)
 	if err != nil {
 		return nil, err

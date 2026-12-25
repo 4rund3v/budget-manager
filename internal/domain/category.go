@@ -5,6 +5,26 @@ import (
 	"slices"
 )
 
+// NameIsFixed reports whether the app itself looks the category up by name.
+func (c Category) NameIsFixed() bool {
+	return c.IsLoan || (c.Kind == Expense && (c.Name == "Loan repayment" || c.Name == "Untracked"))
+}
+
+// CanDelete checks that c can be deleted, with whatever uses it moving to target. A nil
+// target means that nothing should be using it.
+func (c Category) CanDelete(target *Category, all []Category) error {
+	if c.IsSalary || c.NameIsFixed() {
+		return ErrCategoryNeeded
+	}
+	if slices.ContainsFunc(all, func(o Category) bool { return o.ParentID == c.ID }) {
+		return ErrCategoryHasParts
+	}
+	if target != nil && (target.ID == c.ID || target.Kind != c.Kind || target.IsLoan) {
+		return ErrCategoryTarget
+	}
+	return nil
+}
+
 // CanJoin checks that c can be part of parent. Groups have one level, so neither a
 // category that is part of another nor one that has parts can be put inside a third.
 func (c Category) CanJoin(parent Category, all []Category) error {

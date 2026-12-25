@@ -10,9 +10,10 @@ interface Props {
   children: ReactNode;
   /** An action on the left, such as closing an account. */
   extra?: ReactNode;
+  saveLabel?: string;
 }
 
-export function FormDialog({ title, onClose, onSave, change, children, extra }: Props) {
+export function FormDialog({ title, onClose, onSave, change, children, extra, saveLabel = "Save" }: Props) {
   return (
     <Dialog open fullWidth maxWidth="xs" onClose={onClose}>
       <form onSubmit={(e) => { e.preventDefault(); onSave(); }}>
@@ -26,7 +27,7 @@ export function FormDialog({ title, onClose, onSave, change, children, extra }: 
         <DialogActions>
           {extra}
           <Button onClick={onClose}>Cancel</Button>
-          <Button type="submit" variant="contained" loading={change.isPending}>Save</Button>
+          <Button type="submit" variant="contained" loading={change.isPending}>{saveLabel}</Button>
         </DialogActions>
       </form>
     </Dialog>

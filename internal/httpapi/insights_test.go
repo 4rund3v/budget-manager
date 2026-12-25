@@ -136,19 +136,72 @@ func TestCategoriesInsideOthers(t *testing.T) {
 	if n := len(w.items(fmt.Sprintf("/api/entries?category=%v", bakery))); n != 1 {
 		t.Errorf("Bakery has %d entries; want 1", n)
 	}
-	move := func(id, parent any, want int) {
+	change := func(id any, name string, parent any, want int) {
 		t.Helper()
-		w.send("PUT", fmt.Sprintf("/api/categories/%v/parent", id), map[string]any{"parentId": parent}, want)
+		w.send("PUT", fmt.Sprintf("/api/categories/%v", id), map[string]any{"name": name, "parentId": parent}, want)
 	}
-	move(food, rent, 400)                 // it has parts of its own
-	move(rent, outside, 400)              // that one is already a part
-	move(rent, rent, 400)                 // itself
-	move(rent, w.category("Salary"), 400) // income
-	move(rent, 999999, 400)
-	move(999999, food, 404)
-	move(bakery, 0, 204)
+	change(food, "Food", rent, 400)                 // it has parts of its own
+	change(rent, "Rent", outside, 400)              // that one is already a part
+	change(rent, "Rent", rent, 400)                 // itself
+	change(rent, "Rent", w.category("Salary"), 400) // income
+	change(rent, "Rent", 999999, 400)
+	change(999999, "Rent", food, 404)
+	change(rent, " ", 0, 400)
+	change(rent, "Water", 0, 409) // taken
+	change(w.category("Lent"), "Given", 0, 400)
+	change(w.category("Loan repayment"), "EMI", 0, 400)
+	change(w.category("Loan repayment"), "Loan repayment", rent, 204) // moving it is fine
+	change(bakery, "Cakes", 0, 204)
+	if w.category("Cakes") != bakery {
+		t.Error("Bakery was not renamed")
+	}
 	if top := w.send("GET", "/api/report?month=2026-12", nil, 200)["categories"].([]any); len(top) != 3 {
 		t.Errorf("after moving Bakery out = %v", top)
 	}
-	w.newUser("ravi").send("PUT", fmt.Sprintf("/api/categories/%v/parent", bakery), map[string]any{"parentId": 0}, 404)
+	w.newUser("ravi").send("PUT", fmt.Sprintf("/api/categories/%v", bakery), map[string]any{"name": "Mine", "parentId": 0}, 404)
+}
+
+func TestDeleteCategory(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	food, travel, water, rent := w.category("Food"), w.category("Travel"), w.category("Water"), w.category("Rent")
+	w.entry("expense", "400", "Travel", "2026-12-05", nil, 201)
+	w.entry("expense", "100", "Food", "2026-12-05", nil, 201)
+	w.send("POST", "/api/recurring", map[string]any{
+		"name": "Rent", "kind": "expense", "amount": "9000", "accountId": w.bank, "categoryId": rent, "everyMonths": 1, "startsOn": "2027-01-10",
+	}, 201)
+	remove := func(id, moveTo any, want int) {
+		t.Helper()
+		path := fmt.Sprintf("/api/categories/%v", id)
+		if moveTo != nil {
+			path += fmt.Sprintf("?moveTo=%v", moveTo)
+		}
+		w.send("DELETE", path, nil, want)
+	}
+	remove(water, nil, 204)
+	remove(water, nil, 404)
+	remove(travel, nil, 400)                  // has an entry
+	remove(rent, nil, 400)                    // has a recurring item
+	remove(food, nil, 400)                    // has a part
+	remove(travel, travel, 400)               // itself
+	remove(travel, w.category("Lent"), 400)   // would need a person
+	remove(travel, w.category("Salary"), 400) // income
+	remove(travel, 999999, 400)
+	remove(travel, "x", 400)
+	remove(w.category("Salary"), nil, 400)
+	remove(w.category("Untracked"), nil, 400)
+	w.newUser("ravi").send("DELETE", fmt.Sprintf("/api/categories/%v?moveTo=%v", travel, food), nil, 404)
+
+	remove(travel, food, 204)
+	remove(rent, food, 204)
+	report := w.send("GET", "/api/report?month=2026-12", nil, 200)
+	if top := report["categories"].([]any); len(top) != 1 || top[0].(map[string]any)["amount"] != 500.0 {
+		t.Errorf("categories = %v", top)
+	}
+	if n := len(w.items(fmt.Sprintf("/api/entries?category=%v", food))); n != 2 {
+		t.Errorf("Food has %d entries; want 2", n)
+	}
+	if rule := w.items("/api/recurring")[0].(map[string]any); fmt.Sprint(rule["categoryId"]) != fmt.Sprint(food) {
+		t.Errorf("rule = %v", rule)
+	}
 }
