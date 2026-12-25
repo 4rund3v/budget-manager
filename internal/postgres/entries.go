@@ -71,7 +71,7 @@ func (s *Store) DeleteEntry(ctx context.Context, ledgerID, userID, entryID int64
 	})
 }
 
-// Entries lists the entries that match a filter, newest first.
+// Entries lists the entries that match a filter, newest first. A category includes its parts.
 func (s *Store) Entries(ctx context.Context, ledgerID int64, f domain.EntryFilter) ([]domain.EntryRecord, error) {
 	query := []qm.QueryMod{models.EntryWhere.LedgerID.EQ(ledgerID)}
 	if f.From != (domain.BudgetMonth{}) {
@@ -81,7 +81,17 @@ func (s *Store) Entries(ctx context.Context, ledgerID int64, f domain.EntryFilte
 		query = append(query, models.EntryWhere.BudgetMonth.LTE(f.To.FirstDay()))
 	}
 	if f.CategoryID != 0 {
-		query = append(query, models.EntryWhere.CategoryID.EQ(null.Int64From(f.CategoryID)))
+		parts, err := models.Categories(
+			models.CategoryWhere.LedgerID.EQ(ledgerID), models.CategoryWhere.ParentID.EQ(null.Int64From(f.CategoryID)),
+		).All(ctx, s.db)
+		if err != nil {
+			return nil, err
+		}
+		ids := []int64{f.CategoryID}
+		for _, p := range parts {
+			ids = append(ids, p.ID)
+		}
+		query = append(query, models.EntryWhere.CategoryID.IN(ids))
 	}
 	if f.PersonID != 0 {
 		query = append(query, models.EntryWhere.PersonID.EQ(null.Int64From(f.PersonID)))

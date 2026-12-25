@@ -31,6 +31,7 @@ type LedgerStore interface {
 	Accounts(ctx context.Context, ledgerID int64) ([]domain.Account, error)
 	CreateCategory(ctx context.Context, ledgerID int64, c domain.Category) (int64, error)
 	Categories(ctx context.Context, ledgerID int64) ([]domain.Category, error)
+	SetCategoryParent(ctx context.Context, ledgerID, id, parentID int64) error
 	CreateEntry(ctx context.Context, ledgerID, userID int64, e domain.EntryRecord) (int64, error)
 	UpdateEntry(ctx context.Context, ledgerID, userID int64, e domain.EntryRecord) error
 	DeleteEntry(ctx context.Context, ledgerID, userID, entryID int64) error
@@ -46,6 +47,7 @@ type LedgerStore interface {
 	EventSpending(ctx context.Context, ledgerID, eventID int64) ([]domain.CategoryTotal, error)
 	SpendingByCategory(ctx context.Context, ledgerID int64, month domain.BudgetMonth) ([]domain.CategoryTotal, error)
 	Trend(ctx context.Context, ledgerID int64, first, last domain.BudgetMonth) ([]domain.MonthTotals, error)
+	RecurringSpending(ctx context.Context, ledgerID int64, first, last domain.BudgetMonth) (map[domain.BudgetMonth]domain.Rupees, error)
 }
 
 // Session identifies who is acting and on which ledger.
@@ -78,7 +80,60 @@ func (l *Ledger) AddCategory(ctx context.Context, s Session, c domain.Category) 
 	if err := c.Validate(); err != nil {
 		return 0, err
 	}
+	if err := l.checkParent(ctx, s, c, c.ParentID); err != nil {
+		return 0, err
+	}
 	return l.store.CreateCategory(ctx, s.LedgerID, c)
+}
+
+// MoveCategory makes a category part of another one, or a main category if parentID is zero.
+func (l *Ledger) MoveCategory(ctx context.Context, s Session, id, parentID int64) error {
+	categories, err := l.store.Categories(ctx, s.LedgerID)
+	if err != nil {
+		return err
+	}
+	for _, c := range categories {
+		if c.ID == id {
+			if err := l.checkParent(ctx, s, c, parentID); err != nil {
+				return err
+			}
+			return l.store.SetCategoryParent(ctx, s.LedgerID, id, parentID)
+		}
+	}
+	return domain.ErrNotFound
+}
+
+func (l *Ledger) checkParent(ctx context.Context, s Session, c domain.Category, parentID int64) error {
+	if parentID == 0 {
+		return nil
+	}
+	categories, err := l.store.Categories(ctx, s.LedgerID)
+	if err != nil {
+		return err
+	}
+	for _, parent := range categories {
+		if parent.ID == parentID {
+			return c.CanJoin(parent, categories)
+		}
+	}
+	return domain.ErrInvalidReference
+}
+
+// spending returns a month's spending, with categories inside the ones they are part of.
+func (l *Ledger) spending(ctx context.Context, s Session, month domain.BudgetMonth) ([]domain.CategoryTotal, error) {
+	totals, err := l.store.SpendingByCategory(ctx, s.LedgerID, month)
+	if err != nil {
+		return nil, err
+	}
+	return l.group(ctx, s, totals)
+}
+
+func (l *Ledger) group(ctx context.Context, s Session, totals []domain.CategoryTotal) ([]domain.CategoryTotal, error) {
+	categories, err := l.store.Categories(ctx, s.LedgerID)
+	if err != nil {
+		return nil, err
+	}
+	return domain.GroupSpending(totals, categories), nil
 }
 
 // Categories lists categories.
@@ -127,7 +182,7 @@ type Report struct {
 
 // Report summarises a month.
 func (l *Ledger) Report(ctx context.Context, s Session, month domain.BudgetMonth) (Report, error) {
-	categories, err := l.store.SpendingByCategory(ctx, s.LedgerID, month)
+	categories, err := l.spending(ctx, s, month)
 	if err != nil {
 		return Report{}, err
 	}

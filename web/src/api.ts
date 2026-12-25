@@ -16,6 +16,8 @@ export interface Account {
 
 export interface Category {
   id: number;
+  /** The category that this one is part of. */
+  parentId?: number;
   name: string;
   kind: "income" | "expense";
   isLoan: boolean;
@@ -57,6 +59,8 @@ export interface CategoryTotal {
   categoryId: number;
   name: string;
   amount: number;
+  /** How the amount divides, if the category has parts. */
+  within: CategoryTotal[];
 }
 
 export interface Person {
@@ -125,6 +129,51 @@ export interface Goal {
   value: number;
 }
 
+export interface GoalOutlook {
+  goalId: number;
+  name: string;
+  frequency: Goal["frequency"];
+  targetAmount: number;
+  targetDate?: string;
+  value: number;
+  /** What each open investment is expected to bring. The return is a yearly percentage. */
+  parts: { investmentId: number; name: string; expectedReturn: number; value: number; monthly: number; expected: number; growth: number }[];
+  /** The last one is the current period. */
+  periods: { startsOn: string; planned: number; saved: number; open: boolean }[];
+  /** The shortfall over finished periods. Negative means ahead. */
+  behind: number;
+  /** Average saving a month, or the plan's if no month has finished. */
+  pace: number;
+  paceIsPlan: boolean;
+  needed: number;
+  expected: number;
+  short: number;
+  history: { date: string; amount: number }[];
+  path: { date: string; needed: number; expected: number }[];
+}
+
+export interface CategoryChange extends CategoryTotal {
+  within: CategoryChange[];
+  previous: number;
+  average: number;
+}
+
+export interface MonthSpending extends MonthTotals {
+  fixed: number;
+  variable: number;
+}
+
+export interface SpendingInsights {
+  unfinished: boolean;
+  categories: CategoryChange[];
+  months: MonthSpending[];
+}
+
+export interface YearReport extends Omit<MonthTotals, "month"> {
+  categories: CategoryTotal[];
+  months: MonthTotals[];
+}
+
 export interface Investment {
   id: number;
   goalId: number;
@@ -133,6 +182,10 @@ export interface Investment {
   openedOn: string;
   openingInvested: number;
   openingValue: number;
+  /** A yearly percentage. */
+  expectedReturn: number;
+  /** Interest is added to the balance, as with PPF. */
+  paysInterest: boolean;
   archived: boolean;
   invested: number;
   value: number;
@@ -150,7 +203,7 @@ export interface Growth {
 
 export interface History {
   growth: Growth[];
-  contributions: { id: number; date: string; amount: number; personId?: number; note: string; opening: boolean }[];
+  contributions: { id: number; date: string; amount: number; personId?: number; note: string; opening: boolean; interest: boolean }[];
 }
 
 export interface Loan {
@@ -221,6 +274,9 @@ const useGet = <T>(path: string) => useQuery({ queryKey: [path], queryFn: () => 
 export const useAccounts = () => useGet<Account[]>("/accounts");
 export const useCategories = () => useGet<Category[]>("/categories");
 export const useReport = (month: string) => useGet<Report>(`/report?month=${month}`);
+export const useYearReport = (year: number) => useGet<YearReport>(`/report/year?year=${year}`);
+export const useGoalInsights = () => useGet<GoalOutlook[]>("/insights/goals");
+export const useSpendingInsights = (month: string) => useGet<SpendingInsights>(`/insights/spending?month=${month}`);
 export const useRecurring = () => useGet<RecurringRule[]>("/recurring");
 export const usePending = () => useGet<PendingItem[]>("/recurring/pending");
 export const usePeople = () => useGet<Person[]>("/people");

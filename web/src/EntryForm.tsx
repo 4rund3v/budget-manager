@@ -7,6 +7,7 @@ import {
   type Account, type Entry, type EntryInput, type EntryKind,
   errorText, methods, useAccounts, useCategories, useChange, useEvents, useLoans, usePeople, useSavings,
 } from "./api";
+import { inOrder, mainCategories } from "./categories";
 import { MonthInput, SelectInput } from "./fields";
 import { NameField } from "./NameField";
 import { today } from "./format";
@@ -46,7 +47,7 @@ export function EntryForm({ entry, preset, onClose }: EntryFormProps) {
   const accounts = (useAccounts().data ?? []).filter((a) => !a.archived || a.id === start.accountId);
   const hasCategory = kind === "expense" || kind === "income" || kind === "cashback";
   const categoryKind = kind === "income" ? "income" : "expense";
-  const categories = (useCategories().data ?? []).filter((c) => c.kind === categoryKind && !c.archived);
+  const categories = inOrder((useCategories().data ?? []).filter((c) => c.kind === categoryKind && !c.archived));
   const people = usePeople().data ?? [];
   const events = useEvents().data ?? [];
   const investments = (useSavings().data?.investments ?? []).filter((i) => !i.archived || i.id === start.investmentId);
@@ -125,7 +126,7 @@ export function EntryForm({ entry, preset, onClose }: EntryFormProps) {
             )}
             {hasCategory && (
               <NameField label="Category" noun="category" path="/categories" extra={{ kind: categoryKind }}
-                required={kind !== "cashback"} value={category} onChange={setCategoryId} options={categories} />
+                required={kind !== "cashback"} value={category} onChange={setCategoryId} options={categories} groups={mainCategories(categories)} />
             )}
             {repaysLoan && (
               <SelectInput label="Loan" value={loan} onChange={setLoanId} options={[["", "None"], ...loans.map((l): [string, string] => [String(l.id), l.name])]} />

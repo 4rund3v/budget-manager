@@ -4,6 +4,7 @@ import {
 } from "@mui/material";
 import { useState } from "react";
 import { type RecurringRule, errorText, useAccounts, useCategories, useChange, useRecurring, useSavings } from "../api";
+import { inOrder } from "../categories";
 import { DateInput, SelectInput } from "../fields";
 import { addDays, formatDate, formatRupees, nextDate, today } from "../format";
 
@@ -74,7 +75,7 @@ export function RuleDialog({ rule, preset = { ...rule, ...(rule && { amount: cur
   const saving = kind === "saving";
   const [autoPost, setAutoPost] = useState(preset.autoPost ?? true);
   const accounts = (useAccounts().data ?? []).filter((a) => !a.archived || a.id === preset.accountId);
-  const categories = (useCategories().data ?? []).filter((c) => c.kind === kind && ((!c.archived && !c.isLoan) || c.id === preset.categoryId));
+  const categories = inOrder((useCategories().data ?? []).filter((c) => c.kind === kind && ((!c.archived && !c.isLoan) || c.id === preset.categoryId)));
   const change = useChange(onClose);
   const lastTime = endsOn !== "" && endsOn >= startsOn && startsOn !== "" && nextDate(startsOn, everyMonths, addDays(startsOn, 1)) > endsOn;
   const save = () => change.mutate({
@@ -97,7 +98,7 @@ export function RuleDialog({ rule, preset = { ...rule, ...(rule && { amount: cur
               slotProps={{ htmlInput: { inputMode: "decimal" } }} helperText={rule ? "Applies from the next date. Entries already added do not change." : undefined} />
             {saving
               ? <SelectInput required label="Investment" value={investmentId} onChange={setInvestmentId} options={investments.map((i) => [String(i.id), i.name])} />
-              : <SelectInput required label="Category" value={categoryId} onChange={setCategoryId} options={categories.map((c) => [String(c.id), c.name])} />}
+              : <SelectInput required label="Category" value={categoryId} onChange={setCategoryId} options={categories.map((c) => [String(c.id), c.parentId ? `– ${c.name}` : c.name])} />}
             <TextField select required label="Account" value={accountId} onChange={(e) => setAccountId(e.target.value)}>
               {accounts.map((a) => <MenuItem key={a.id} value={String(a.id)}>{a.name}</MenuItem>)}
             </TextField>

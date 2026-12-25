@@ -32,6 +32,8 @@ type Investment struct {
 	OpeningInvested int64     `boil:"opening_invested" json:"opening_invested" toml:"opening_invested" yaml:"opening_invested"`
 	OpeningValue    int64     `boil:"opening_value" json:"opening_value" toml:"opening_value" yaml:"opening_value"`
 	Archived        bool      `boil:"archived" json:"archived" toml:"archived" yaml:"archived"`
+	ExpectedReturn  int       `boil:"expected_return" json:"expected_return" toml:"expected_return" yaml:"expected_return"`
+	PaysInterest    bool      `boil:"pays_interest" json:"pays_interest" toml:"pays_interest" yaml:"pays_interest"`
 
 	R *investmentR `boil:"-" json:"-" toml:"-" yaml:"-"`
 	L investmentL  `boil:"-" json:"-" toml:"-" yaml:"-"`
@@ -47,6 +49,8 @@ var InvestmentColumns = struct {
 	OpeningInvested string
 	OpeningValue    string
 	Archived        string
+	ExpectedReturn  string
+	PaysInterest    string
 }{
 	ID:              "id",
 	LedgerID:        "ledger_id",
@@ -57,6 +61,8 @@ var InvestmentColumns = struct {
 	OpeningInvested: "opening_invested",
 	OpeningValue:    "opening_value",
 	Archived:        "archived",
+	ExpectedReturn:  "expected_return",
+	PaysInterest:    "pays_interest",
 }
 
 var InvestmentTableColumns = struct {
@@ -69,6 +75,8 @@ var InvestmentTableColumns = struct {
 	OpeningInvested string
 	OpeningValue    string
 	Archived        string
+	ExpectedReturn  string
+	PaysInterest    string
 }{
 	ID:              "investments.id",
 	LedgerID:        "investments.ledger_id",
@@ -79,9 +87,34 @@ var InvestmentTableColumns = struct {
 	OpeningInvested: "investments.opening_invested",
 	OpeningValue:    "investments.opening_value",
 	Archived:        "investments.archived",
+	ExpectedReturn:  "investments.expected_return",
+	PaysInterest:    "investments.pays_interest",
 }
 
 // Generated where
+
+type whereHelperint struct{ field string }
+
+func (w whereHelperint) EQ(x int) qm.QueryMod  { return qmhelper.Where(w.field, qmhelper.EQ, x) }
+func (w whereHelperint) NEQ(x int) qm.QueryMod { return qmhelper.Where(w.field, qmhelper.NEQ, x) }
+func (w whereHelperint) LT(x int) qm.QueryMod  { return qmhelper.Where(w.field, qmhelper.LT, x) }
+func (w whereHelperint) LTE(x int) qm.QueryMod { return qmhelper.Where(w.field, qmhelper.LTE, x) }
+func (w whereHelperint) GT(x int) qm.QueryMod  { return qmhelper.Where(w.field, qmhelper.GT, x) }
+func (w whereHelperint) GTE(x int) qm.QueryMod { return qmhelper.Where(w.field, qmhelper.GTE, x) }
+func (w whereHelperint) IN(slice []int) qm.QueryMod {
+	values := make([]any, 0, len(slice))
+	for _, value := range slice {
+		values = append(values, value)
+	}
+	return qm.WhereIn(fmt.Sprintf("%s IN ?", w.field), values...)
+}
+func (w whereHelperint) NIN(slice []int) qm.QueryMod {
+	values := make([]any, 0, len(slice))
+	for _, value := range slice {
+		values = append(values, value)
+	}
+	return qm.WhereNotIn(fmt.Sprintf("%s NOT IN ?", w.field), values...)
+}
 
 var InvestmentWhere = struct {
 	ID              whereHelperint64
@@ -93,6 +126,8 @@ var InvestmentWhere = struct {
 	OpeningInvested whereHelperint64
 	OpeningValue    whereHelperint64
 	Archived        whereHelperbool
+	ExpectedReturn  whereHelperint
+	PaysInterest    whereHelperbool
 }{
 	ID:              whereHelperint64{field: "\"investments\".\"id\""},
 	LedgerID:        whereHelperint64{field: "\"investments\".\"ledger_id\""},
@@ -103,6 +138,8 @@ var InvestmentWhere = struct {
 	OpeningInvested: whereHelperint64{field: "\"investments\".\"opening_invested\""},
 	OpeningValue:    whereHelperint64{field: "\"investments\".\"opening_value\""},
 	Archived:        whereHelperbool{field: "\"investments\".\"archived\""},
+	ExpectedReturn:  whereHelperint{field: "\"investments\".\"expected_return\""},
+	PaysInterest:    whereHelperbool{field: "\"investments\".\"pays_interest\""},
 }
 
 // InvestmentRels is where relationship names are stored.
@@ -142,9 +179,9 @@ func (r *investmentR) GetLedger() *Ledger {
 type investmentL struct{}
 
 var (
-	investmentAllColumns            = []string{"id", "ledger_id", "goal_id", "name", "platform", "opened_on", "opening_invested", "opening_value", "archived"}
+	investmentAllColumns            = []string{"id", "ledger_id", "goal_id", "name", "platform", "opened_on", "opening_invested", "opening_value", "archived", "expected_return", "pays_interest"}
 	investmentColumnsWithoutDefault = []string{"ledger_id", "goal_id", "name", "opened_on", "opening_invested", "opening_value"}
-	investmentColumnsWithDefault    = []string{"id", "platform", "archived"}
+	investmentColumnsWithDefault    = []string{"id", "platform", "archived", "expected_return", "pays_interest"}
 	investmentPrimaryKeyColumns     = []string{"id"}
 	investmentGeneratedColumns      = []string{"id"}
 )

@@ -8,11 +8,13 @@ import (
 	"budget-manager/internal/domain"
 	"budget-manager/internal/postgres/models"
 
+	"github.com/aarondl/null/v8"
 	"github.com/aarondl/sqlboiler/v4/boil"
 	"github.com/aarondl/sqlboiler/v4/queries/qm"
 )
 
 // CreateUser adds a user together with a ledger of their own holding the given categories.
+// A category's ParentID is the position of an earlier one in the list, counted from one.
 func (s *Store) CreateUser(ctx context.Context, username, displayName, passwordHash string, categories []domain.Category) (userID, ledgerID int64, err error) {
 	user := models.User{Username: username, DisplayName: displayName, PasswordHash: passwordHash}
 	ledger := models.Ledger{Name: displayName}
@@ -23,11 +25,16 @@ func (s *Store) CreateUser(ctx context.Context, username, displayName, passwordH
 		if err := user.AddLedgers(ctx, tx, true, &ledger); err != nil {
 			return err
 		}
+		ids := make([]int64, 0, len(categories))
 		for _, c := range categories {
 			row := models.Category{LedgerID: ledger.ID, Name: c.Name, Kind: string(c.Kind), IsSalary: c.IsSalary, IsLoan: c.IsLoan}
+			if c.ParentID != 0 {
+				row.ParentID = null.Int64From(ids[c.ParentID-1])
+			}
 			if err := row.Insert(ctx, tx, boil.Infer()); err != nil {
 				return err
 			}
+			ids = append(ids, row.ID)
 		}
 		return nil
 	})

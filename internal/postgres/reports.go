@@ -52,3 +52,20 @@ func (s *Store) Trend(ctx context.Context, ledgerID int64, first, last domain.Bu
 	}
 	return trend, nil
 }
+
+// RecurringSpending returns each month's spending that came from recurring items.
+func (s *Store) RecurringSpending(ctx context.Context, ledgerID int64, first, last domain.BudgetMonth) (map[domain.BudgetMonth]domain.Rupees, error) {
+	rows, err := models.RecurringSpendings(
+		models.RecurringSpendingWhere.LedgerID.EQ(null.Int64From(ledgerID)),
+		models.RecurringSpendingWhere.BudgetMonth.GTE(null.TimeFrom(first.FirstDay())),
+		models.RecurringSpendingWhere.BudgetMonth.LTE(null.TimeFrom(last.FirstDay())),
+	).All(ctx, s.db)
+	if err != nil {
+		return nil, err
+	}
+	spending := make(map[domain.BudgetMonth]domain.Rupees, len(rows))
+	for _, r := range rows {
+		spending[domain.MonthOf(r.BudgetMonth.Time)] = domain.Rupees(r.Amount.Int64)
+	}
+	return spending, nil
+}

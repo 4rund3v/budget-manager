@@ -67,7 +67,7 @@ erDiagram
 <tr><td><code>users</code>, <code>sessions</code></td><td>Local login</td><td>Only hashes of passwords and tokens</td></tr>
 <tr><td><code>ledgers</code>, <code>ledger_members</code></td><td>Separate books per person</td><td>Lets family members get their own later</td></tr>
 <tr><td><code>accounts</code></td><td>Where money sits</td><td>A negative card balance is money owed</td></tr>
-<tr><td><code>categories</code></td><td>Groups for reports</td><td><code>is_salary</code> triggers the month rule; <code>is_loan</code> means a person is needed</td></tr>
+<tr><td><code>categories</code></td><td>Groups for reports</td><td><code>parent_id</code> is the main category it is part of; <code>is_salary</code> triggers the month rule; <code>is_loan</code> means a person is needed</td></tr>
 <tr><td><code>people</code></td><td>Who you lend to and borrow from</td><td><code>opening_balance</code> holds older loans</td></tr>
 <tr><td><code>events</code></td><td>Trips and occasions</td><td>Independent of categories and months</td></tr>
 <tr><td><code>entries</code></td><td>Every movement of money</td><td>The centre of the schema</td></tr>
@@ -97,6 +97,8 @@ erDiagram
 <tr><td><code>category_spending</code></td><td>Expenses less cashback, by month and category</td></tr>
 <tr><td><code>monthly_totals</code></td><td>Income, spending and savings by month</td></tr>
 </table>
+<p><code>investments.expected_return</code> is in hundredths of a percent and used only for projections. <code>contributions.interest</code> marks interest: it raises the worth and is not money put in.</p>
+<p><code>recurring_spending</code> gives the spending that came from recurring items, by month.</p>
 <p>For people and events there are three more: <code>person_balances</code>, <code>event_totals</code> and <code>event_spending</code>.</p>
 <h2>Query patterns and the indexes for them</h2>
 <table>

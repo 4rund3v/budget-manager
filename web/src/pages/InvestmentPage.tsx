@@ -25,7 +25,7 @@ export function InvestmentPage() {
   const entries = useEntries(`investment=${id}`);
   const people = usePeople().data ?? [];
   const [entry, setEntry] = useState<Partial<Entry>>();
-  const [open, setOpen] = useState<"money" | "value" | "repeat" | "edit">();
+  const [open, setOpen] = useState<"money" | "interest" | "value" | "repeat" | "edit">();
   const change = useChange();
   if (!savings || !investment) return null;
   const close = () => setOpen(undefined);
@@ -44,9 +44,11 @@ export function InvestmentPage() {
         <Typography sx={{ fontSize: "2rem", fontWeight: 700 }}>{formatRupees(investment.value)}</Typography>
         <Gain value={investment.value} invested={investment.invested} />
         <Typography variant="body2" color="text.secondary">Value last updated {formatDate(investment.valuedOn)}</Typography>
+        {investment.expectedReturn > 0 && <Typography variant="body2" color="text.secondary">Expected to grow {investment.expectedReturn}% a year, about {formatRupees(yearlyReturn(investment))} in the next one</Typography>}
         <Box sx={{ mt: 1.5, maxWidth: 360 }}><Shares investment={investment} /></Box>
         <Stack direction="row" useFlexGap spacing={1} sx={{ mt: 2, flexWrap: "wrap" }}>
           <Button variant="contained" onClick={() => setOpen("money")}>Add money</Button>
+          {investment.paysInterest && <Button variant="outlined" onClick={() => setOpen("interest")}>Add interest</Button>}
           <Button variant="outlined" onClick={() => setOpen("value")}>Update value</Button>
           <Button variant="outlined" onClick={() => setOpen("repeat")}>Repeat automatically</Button>
           <Button color="inherit" onClick={() => setEntry({ kind: "withdrawal", investmentId: investment.id })}>Withdraw</Button>
@@ -79,15 +81,15 @@ export function InvestmentPage() {
       )}
       {history && history.contributions.length > 0 && (
         <section>
-          <Typography variant="h6" component="h2" gutterBottom>From salary or someone else</Typography>
+          <Typography variant="h6" component="h2" gutterBottom>Interest and money from others</Typography>
           <Paper variant="outlined">
             <List disablePadding>
               {history.contributions.map((c) => (
                 <ListItem key={c.id} sx={{ gap: 1 }}>
-                  <ListItemText primary={people.find((p) => p.id === c.personId)?.name ?? "Salary or employer"} secondary={[c.opening ? "Part of the first amount" : formatDate(c.date), c.note].filter(Boolean).join(" · ")} />
+                  <ListItemText primary={c.interest ? "Interest" : people.find((p) => p.id === c.personId)?.name ?? "Salary or employer"} secondary={[c.opening ? "Part of the first amount" : formatDate(c.date), c.note].filter(Boolean).join(" · ")} />
                   <Typography>{formatRupees(c.amount)}</Typography>
-                  <IconButton aria-label={`Delete contribution of ${formatRupees(c.amount)}`} disabled={change.isPending}
-                    onClick={() => { if (confirm("Delete this contribution?")) change.mutate({ method: "DELETE", path: `/contributions/${c.id}` }); }}>
+                  <IconButton aria-label={`Delete ${c.interest ? "interest" : "contribution"} of ${formatRupees(c.amount)}`} disabled={change.isPending}
+                    onClick={() => { if (confirm(c.interest ? "Delete this interest?" : "Delete this contribution?")) change.mutate({ method: "DELETE", path: `/contributions/${c.id}` }); }}>
                     <DeleteOutline />
                   </IconButton>
                 </ListItem>
@@ -102,10 +104,33 @@ export function InvestmentPage() {
       </section>
       {entry && <EntryForm preset={entry} onClose={() => setEntry(undefined)} />}
       {open === "value" && <ValueDialog investment={investment} onClose={close} />}
+      {open === "interest" && <InterestDialog investment={investment} onClose={close} />}
       {open === "money" && <AddMoney investment={investment} onClose={close} />}
       {open === "repeat" && <RuleDialog preset={{ name: investment.name, kind: "saving", investmentId: investment.id }} onClose={close} />}
       {open === "edit" && <InvestmentDialog goals={savings.goals} investment={investment} onClose={close} />}
     </Stack>
+  );
+}
+
+const yearlyReturn = (i: Investment) => Math.round((i.value * i.expectedReturn) / 100);
+
+function InterestDialog({ investment, onClose }: { investment: Investment; onClose: () => void }) {
+  const estimate = yearlyReturn(investment);
+  const [amount, setAmount] = useState(estimate > 0 ? String(estimate) : "");
+  const [date, setDate] = useState(today());
+  const [clientKey] = useState(() => crypto.randomUUID());
+  const change = useChange(onClose);
+  // A value entered later already includes the interest. The start is not such a value.
+  const included = date <= investment.valuedOn && investment.valuedOn > investment.openedOn;
+  return (
+    <FormDialog title={`Interest on ${investment.name}`} onClose={onClose} change={change}
+      onSave={() => change.mutate({ method: "POST", path: `/investments/${investment.id}/contributions`, body: { amount, date, interest: true, clientKey } })}>
+      <AmountInput required autoFocus label="Interest (₹)" value={amount} onChange={setAmount}
+        help={estimate > 0 ? `Filled in with ${investment.expectedReturn}% of ${formatRupees(investment.value)}. Change it to the amount in your passbook.` : "The amount in your passbook."} />
+      <DateInput required label="Added on" value={date} onChange={setDate} />
+      <Typography variant="body2" color="text.secondary">It raises the balance, so next year&rsquo;s interest is earned on it too. It does not count as your income or saving.</Typography>
+      {included && <Typography variant="body2">You entered a value on {formatDate(investment.valuedOn)}, which is taken to include interest up to then. The balance will not change.</Typography>}
+    </FormDialog>
   );
 }
 

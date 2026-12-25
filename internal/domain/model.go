@@ -19,6 +19,7 @@ var (
 	ErrDuplicate        = errors.New("name is already in use")
 	ErrInvalidAccount   = ValidationError("account needs a name of up to 60 characters, a known type and a start date")
 	ErrCardDueDay       = ValidationError("a credit card needs a due day from 1 to 31, and other accounts cannot have one")
+	ErrCategoryGroup    = ValidationError("a category can only be part of another main category of the same kind")
 	ErrInvalidCategory  = ValidationError("category needs a name of up to 60 characters and a kind of income or expense")
 )
 
@@ -60,7 +61,9 @@ func validName(name string) bool {
 
 // Category groups income or expenses.
 type Category struct {
-	ID       int64
+	ID int64
+	// ParentID is the category that this one is part of, or zero.
+	ParentID int64
 	Name     string
 	Kind     EntryKind
 	IsSalary bool
@@ -95,6 +98,8 @@ type CategoryTotal struct {
 	CategoryID int64
 	Name       string
 	Amount     Rupees
+	// Within divides the amount, if the category has parts.
+	Within []CategoryTotal
 }
 
 // MonthTotals is one point of the monthly trend.

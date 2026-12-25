@@ -144,6 +144,8 @@ func (a *Auth) clearAttempts(username string) {
 	delete(a.failures, username)
 }
 
+// defaultCategories lists what a new ledger starts with. A ParentID here is the position of
+// an earlier category, counted from one.
 func defaultCategories() []domain.Category {
 	categories := []domain.Category{{Name: "Salary", Kind: domain.Income, IsSalary: true}}
 	for _, name := range []string{"Borrowed", "Loan returned to me"} {
@@ -154,11 +156,15 @@ func defaultCategories() []domain.Category {
 	}
 	categories = append(categories, domain.Category{Name: "Other income", Kind: domain.Income})
 	for _, name := range []string{
-		"Bike", "Car", "Clothes", "Electricity", "Food outside", "Groceries", "Health insurance", "Internet", "Loan repayment",
+		"Bike", "Car", "Clothes", "Electricity", "Food", "Food outside", "Groceries", "Health insurance", "Internet", "Loan repayment",
 		"Medical", "Online shopping", "Phone", "Public transport", "Rent",
 		"Term insurance", "Travel", "Untracked", "Water",
 	} {
-		categories = append(categories, domain.Category{Name: name, Kind: domain.Expense})
+		c := domain.Category{Name: name, Kind: domain.Expense}
+		if name == "Food outside" {
+			c.ParentID = int64(len(categories)) // Food, just before it
+		}
+		categories = append(categories, c)
 	}
 	return categories
 }

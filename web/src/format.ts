@@ -7,6 +7,11 @@ const compact = new Intl.NumberFormat("en-IN", { notation: "compact", maximumFra
 /** A short amount for chart axes, such as "1.5L". */
 export const formatCompact = (amount: number) => compact.format(amount);
 
+const short = new Intl.NumberFormat("en-IN", { notation: "compact", maximumFractionDigits: 2 });
+
+/** An estimate in words, such as "5.42Cr". */
+export const formatShort = (amount: number) => short.format(amount);
+
 /** Moves a date by a number of days. */
 export function addDays(date: string, days: number) {
   const moved = new Date(`${date}T00:00:00Z`);

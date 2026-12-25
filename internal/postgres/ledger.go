@@ -64,9 +64,17 @@ func (s *Store) Accounts(ctx context.Context, ledgerID int64) ([]domain.Account,
 
 // CreateCategory adds a category and returns its ID.
 func (s *Store) CreateCategory(ctx context.Context, ledgerID int64, c domain.Category) (int64, error) {
-	row := models.Category{LedgerID: ledgerID, Name: c.Name, Kind: string(c.Kind), IsSalary: c.IsSalary, IsLoan: c.IsLoan}
+	row := models.Category{LedgerID: ledgerID, ParentID: null.NewInt64(c.ParentID, c.ParentID != 0), Name: c.Name, Kind: string(c.Kind), IsSalary: c.IsSalary, IsLoan: c.IsLoan}
 	err := row.Insert(ctx, s.db, boil.Infer())
 	return row.ID, translate(err)
+}
+
+// SetCategoryParent makes a category part of another one, or of none if parentID is zero.
+func (s *Store) SetCategoryParent(ctx context.Context, ledgerID, id, parentID int64) error {
+	changed, err := models.Categories(
+		models.CategoryWhere.LedgerID.EQ(ledgerID), models.CategoryWhere.ID.EQ(id),
+	).UpdateAll(ctx, s.db, models.M{models.CategoryColumns.ParentID: null.NewInt64(parentID, parentID != 0)})
+	return requireChange(changed, translate(err))
 }
 
 // Categories lists the categories of a ledger.
@@ -81,7 +89,7 @@ func (s *Store) Categories(ctx context.Context, ledgerID int64) ([]domain.Catego
 	categories := make([]domain.Category, len(rows))
 	for i, r := range rows {
 		categories[i] = domain.Category{
-			ID: r.ID, Name: r.Name, Kind: domain.EntryKind(r.Kind), IsSalary: r.IsSalary, IsLoan: r.IsLoan, Archived: r.Archived,
+			ID: r.ID, ParentID: r.ParentID.Int64, Name: r.Name, Kind: domain.EntryKind(r.Kind), IsSalary: r.IsSalary, IsLoan: r.IsLoan, Archived: r.Archived,
 		}
 	}
 	return categories, nil

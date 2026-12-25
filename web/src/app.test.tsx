@@ -2,7 +2,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { ApiError, type EntryInput, shouldRetry } from "./api";
+import { ApiError, type EntryInput, shouldRetry, type Category } from "./api";
+import { divisions, inOrder } from "./categories";
 import { EntryForm, type EntryFormProps } from "./EntryForm";
 import { formatRupees, nextDate, shiftMonth, today } from "./format";
 
@@ -13,13 +14,14 @@ const answers: Record<string, unknown> = {
   ],
   "/api/categories": [
     { id: 10, name: "Food", kind: "expense", isLoan: false, archived: false },
+    { id: 13, parentId: 10, name: "Bakery", kind: "expense", isLoan: false, archived: false },
     { id: 11, name: "Salary", kind: "income", isLoan: false, archived: false },
     { id: 12, name: "Lent", kind: "expense", isLoan: true, archived: false },
   ],
   "/api/loans": [],
   "/api/savings": {
     goals: [],
-    investments: [{ id: 40, goalId: 1, name: "PPF", platform: "SBI", openedOn: "2026-01-01", openingInvested: 0, openingValue: 0, archived: false, invested: 0, value: 0, valuedOn: "2026-01-01", shares: [] }],
+    investments: [{ id: 40, goalId: 1, name: "PPF", platform: "SBI", openedOn: "2026-01-01", openingInvested: 0, openingValue: 0, expectedReturn: 7, paysInterest: true, archived: false, invested: 0, value: 0, valuedOn: "2026-01-01", shares: [] }],
   },
   "/api/people": [{ id: 20, name: "Ravi", openingBalance: 0, balance: 0 }],
   "/api/events": [
@@ -139,4 +141,12 @@ test("the next date follows the start day and the interval", () => {
   expect(nextDate("2026-11-10", 12, "2026-12-24")).toBe("2027-11-10");
   expect(nextDate("2026-12-31", 1, "2027-02-01")).toBe("2027-02-28");
   expect(nextDate("2027-03-05", 12, "2026-12-24")).toBe("2027-03-05");
+});
+
+test("category parts follow their group", () => {
+  const list = (answers["/api/categories"] as Category[]).toReversed();
+  expect(inOrder(list).map((c) => c.name)).toEqual(["Lent", "Salary", "Food", "Bakery"]);
+  const general = { categoryId: 10, within: [] };
+  expect(divisions({ categoryId: 10, within: [general] })).toEqual([]);
+  expect(divisions({ categoryId: 10, within: [general, { categoryId: 13, within: [] }] })).toHaveLength(2);
 });

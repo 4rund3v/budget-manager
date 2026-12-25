@@ -4,17 +4,19 @@
 package models
 
 var ViewNames = struct {
-	AccountBalances  string
-	CategorySpending string
-	EventSpending    string
-	EventTotals      string
-	MonthlyTotals    string
-	PersonBalances   string
+	AccountBalances   string
+	CategorySpending  string
+	EventSpending     string
+	EventTotals       string
+	MonthlyTotals     string
+	PersonBalances    string
+	RecurringSpending string
 }{
-	AccountBalances:  "account_balances",
-	CategorySpending: "category_spending",
-	EventSpending:    "event_spending",
-	EventTotals:      "event_totals",
-	MonthlyTotals:    "monthly_totals",
-	PersonBalances:   "person_balances",
+	AccountBalances:   "account_balances",
+	CategorySpending:  "category_spending",
+	EventSpending:     "event_spending",
+	EventTotals:       "event_totals",
+	MonthlyTotals:     "monthly_totals",
+	PersonBalances:    "person_balances",
+	RecurringSpending: "recurring_spending",
 }

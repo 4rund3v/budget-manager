@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"slices"
 	"time"
 	"unicode/utf8"
 )
@@ -8,10 +9,13 @@ import (
 // Savings errors.
 var (
 	ErrInvalidGoal       = ValidationError("goal needs a name of up to 60 characters, and a target of zero or more")
+	ErrExpectedReturn    = ValidationError("expected return must be from 0 to 30% a year")
 	ErrFrequency         = ValidationError("plan must be monthly, yearly or empty")
 	ErrInvalidInvestment = ValidationError("investment needs a name of up to 60 characters, a goal and a start date")
 	ErrInvalidValue      = ValidationError("value must be between 0 and 1,000,000,000")
 	ErrOpeningShare      = ValidationError("the shares cannot add up to more than the first amount put in")
+	ErrInterest          = ValidationError("interest cannot be from another person, or part of the first amount")
+	ErrInterestDate      = ValidationError("interest must be dated from the investment's start here up to today")
 	ErrValueTooEarly     = ValidationError("a value cannot be older than the investment's start here")
 )
 
@@ -43,6 +47,9 @@ type Target struct {
 	Amount   Rupees
 }
 
+// maxExpectedReturn is 30% a year. More would make projections misleading.
+const maxExpectedReturn = 3000
+
 // Validate checks a goal's details.
 func (g Goal) Validate() error {
 	if !validName(g.Name) || g.TargetAmount < 0 || g.TargetAmount > MaxAmount {
@@ -73,6 +80,9 @@ func (g Goal) Period(date time.Time) (start, end time.Time) {
 // CountsIn reports whether a flow counts towards the period that starts on start. Yearly
 // plans go by the real date, because tax limits such as PPF's do.
 func (g Goal) CountsIn(f Flow, start time.Time) bool {
+	if f.Interest {
+		return false
+	}
 	if g.Frequency == Yearly {
 		from, _ := g.Period(f.On)
 		return from.Equal(start)
@@ -105,7 +115,11 @@ type Investment struct {
 	OpenedOn        time.Time
 	OpeningInvested Rupees
 	OpeningValue    Rupees
-	Archived        bool
+	// ExpectedReturn is the yearly growth used for projections, in hundredths of a percent.
+	ExpectedReturn int
+	// PaysInterest means interest is added to the balance, as with PPF.
+	PaysInterest bool
+	Archived     bool
 }
 
 // Validate checks an investment's details.
@@ -116,18 +130,23 @@ func (i Investment) Validate() error {
 	if !validValue(i.OpeningInvested) || !validValue(i.OpeningValue) {
 		return ErrInvalidValue
 	}
+	if i.ExpectedReturn < 0 || i.ExpectedReturn > maxExpectedReturn {
+		return ErrExpectedReturn
+	}
 	return nil
 }
 
 func validValue(r Rupees) bool { return r >= 0 && r <= MaxAmount }
 
-// Flow is money going into an investment, or out of it if negative.
+// Flow is money going into an investment, or out of it if negative. Interest raises what
+// the investment is worth, but is neither money put in nor saving towards a plan.
 type Flow struct {
 	InvestmentID int64
 	On           time.Time
 	Amount       Rupees
 	// Month is the budget month it counts for.
-	Month BudgetMonth
+	Month    BudgetMonth
+	Interest bool
 }
 
 // Valuation is what an investment was worth at the end of a day.
@@ -158,7 +177,9 @@ type Contribution struct {
 	On           time.Time
 	Note         string
 	// Opening means it is a share of the investment's opening amount, not new money.
-	Opening   bool
+	Opening bool
+	// Interest means the investment itself paid it, so nobody put it in.
+	Interest  bool
 	ClientKey string
 }
 
@@ -192,7 +213,9 @@ func (i Investment) Position(flows []Flow, values []Valuation) Position {
 		if f.InvestmentID != i.ID || f.On.Before(i.OpenedOn) {
 			continue
 		}
-		p.Invested += f.Amount
+		if !f.Interest {
+			p.Invested += f.Amount
+		}
 		if !valued || f.On.After(p.ValuedOn) {
 			p.Value += f.Amount
 		}
@@ -200,19 +223,16 @@ func (i Investment) Position(flows []Flow, values []Valuation) Position {
 	return p
 }
 
-// History returns the growth between valuations, which must be ordered by date.
+// History returns the growth between valuations and interest payments, oldest first.
 func (i Investment) History(flows []Flow, values []Valuation) []Growth {
 	history := []Growth{{On: i.OpenedOn, Value: i.OpeningValue}}
-	for _, v := range values {
-		if v.InvestmentID != i.ID {
-			continue
-		}
+	for _, v := range i.withInterest(flows, values) {
 		previous := history[len(history)-1]
 		g := Growth{On: v.On, Value: v.Value}
 		for _, f := range flows {
 			// Money added on the first day came after the opening value.
 			after := f.On.After(previous.On) || (len(history) == 1 && f.On.Equal(previous.On))
-			if f.InvestmentID == i.ID && after && !f.On.After(v.On) {
+			if f.InvestmentID == i.ID && !f.Interest && after && !f.On.After(v.On) {
 				g.Added += f.Amount
 			}
 		}
@@ -220,4 +240,18 @@ func (i Investment) History(flows []Flow, values []Valuation) []Growth {
 		history = append(history, g)
 	}
 	return history
+}
+
+// withInterest returns i's own valuations, plus what it was worth on days that interest was
+// paid without a valuation, ordered by date.
+func (i Investment) withInterest(flows []Flow, values []Valuation) []Valuation {
+	points := slices.DeleteFunc(slices.Clone(values), func(v Valuation) bool { return v.InvestmentID != i.ID })
+	for _, f := range flows {
+		known := slices.ContainsFunc(points, func(v Valuation) bool { return v.On.Equal(f.On) })
+		if f.InvestmentID == i.ID && f.Interest && !known {
+			points = append(points, Valuation{i.ID, f.On, i.ValueOn(f.On, flows, values)})
+		}
+	}
+	slices.SortFunc(points, func(a, b Valuation) int { return a.On.Compare(b.On) })
+	return points
 }

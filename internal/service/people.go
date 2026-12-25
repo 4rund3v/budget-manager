@@ -70,7 +70,11 @@ func (l *Ledger) Events(ctx context.Context, s Session) ([]domain.Event, error) 
 
 // EventSpending returns an event's spending by category.
 func (l *Ledger) EventSpending(ctx context.Context, s Session, eventID int64) ([]domain.CategoryTotal, error) {
-	return l.store.EventSpending(ctx, s.LedgerID, eventID)
+	totals, err := l.store.EventSpending(ctx, s.LedgerID, eventID)
+	if err != nil {
+		return nil, err
+	}
+	return l.group(ctx, s, totals)
 }
 
 // Reminders lists card bills that are due soon or overdue.

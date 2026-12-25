@@ -18,6 +18,7 @@
 <tr><td><strong>Balances calculated on read</strong></td><td>Cannot drift from the entries</td><td>Slower as entries grow</td><td>Loading accounts feels slow</td></tr>
 <tr><td><strong>SQLBoiler for database access</strong></td><td>Typed queries checked by the compiler; SQL only in migrations</td><td>It is in maintenance mode, and models are bulky</td><td>It stops working with a new Go or PostgreSQL; Bob is the suggested successor</td></tr>
 <tr><td><strong>Reports as database views</strong></td><td>Generated models can read them, with no SQL in Go</td><td>Changing one needs a migration</td><td>Reports need options a view cannot take</td></tr>
+<tr><td><strong>PDF through the browser's print</strong></td><td>The same charts as on screen, with no PDF library</td><td>Reports cannot be created or emailed without someone opening the page</td><td>Scheduled reports are wanted</td></tr>
 <tr><td><strong>Whole rupees</strong></td><td>Simple to read and enter</td><td>Small drift from the bank, fixed by adjustments</td><td>Exact statement matching is wanted</td></tr>
 <tr><td><strong>Lending counts as an expense</strong></td><td>Matches how the owner thinks about monthly money</td><td>Months with lending look more expensive; separate categories make it visible</td><td>Reports become misleading</td></tr>
 <tr><td><strong>One goal per investment</strong></td><td>A goal's total is a plain sum, with nothing counted twice</td><td>A platform with two goals is added twice</td><td>One holding really must be split</td></tr>
@@ -28,6 +29,16 @@
 <tr><td><strong>Failed logins counted in memory</strong></td><td>No extra table or service</td><td>Resets on restart; works only with one copy of the service</td><td>A second copy runs</td></tr>
 <tr><td><strong>Envoy at the edge</strong></td><td>The owner's preference; good routing and metrics</td><td>More setup than using Traefik, which k3s includes</td><td>Its upkeep outweighs its use</td></tr>
 </table>
+<h2>Why insights are in Go, not a Python service</h2>
+<p>The calculations are totals, averages and compound growth over a few thousand entries. They depend on the money rules, which are already in Go, and the browser draws the charts whichever language sends the numbers.</p>
+<table>
+<tr><th>If we needed</th><th>Python would make sense because</th></tr>
+<tr><td>Forecasts learned from years of data</td><td>Its statistics and machine learning libraries are far ahead of Go's</td></tr>
+<tr><td>Reading bank statements and receipts, or sorting entries into categories</td><td>So are its document and language tools</td></tr>
+<tr><td>A data team exploring the numbers in notebooks</td><td>Their experiments and the running code share a language</td></tr>
+<tr><td>Heavy jobs that take minutes</td><td>They should run apart from the app anyway, so the language is a free choice</td></tr>
+</table>
+<p>Such a service would read from the Go API, or from read-only views, and never write entries or repeat a money rule.</p>
 <h2>Is the ledger zero-sum?</h2>
 <p>Not strictly. In double-entry bookkeeping every movement is recorded in two accounts, and groceries and salary are accounts too, so everything adds up to zero. Here a category is only a label.</p>
 <table>

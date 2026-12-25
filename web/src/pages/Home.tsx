@@ -1,16 +1,18 @@
 import { Alert, Box, Button, Paper, Skeleton, Stack, Typography } from "@mui/material";
 import { Suspense, lazy } from "react";
 import { Link, useSearchParams } from "react-router";
-import { type EntryKind, type MonthTotals, errorText, useEntries, usePending, useReport, useSavings, useWorth } from "../api";
+import { type EntryKind, type GoalOutlook, type MonthTotals, errorText, useEntries, useGoalInsights, usePending, useReport, useWorth } from "../api";
 import { CategoryBars } from "../CategoryBars";
 import { EntryList } from "../EntryList";
-import { formatRupees, today } from "../format";
+import { formatMonth, formatRupees, today } from "../format";
 import { MonthPicker } from "../MonthPicker";
+import { PlanStatus } from "../PlanStatus";
 import { Pending } from "../Pending";
 import { Reminders } from "../Reminders";
 import { Progress } from "./Goals";
 
 // The chart library is large, so the numbers appear before it loads.
+const SpendingDonut = lazy(() => import("../SpendingDonut"));
 const TrendChart = lazy(() => import("./TrendChart"));
 
 const recentCount = 6;
@@ -22,8 +24,7 @@ export function Home({ onAdd }: { onAdd: (kind: EntryKind) => void }) {
   const report = useReport(month);
   const entries = useEntries(`month=${month}`);
   const pending = usePending().data ?? [];
-  const goals = useSavings().data?.goals ?? [];
-  const year = month.slice(0, 4);
+  const goals = useGoalInsights().data ?? [];
   return (
     <Stack spacing={3}>
       <Stack direction="row" useFlexGap spacing={2} sx={{ alignItems: "center", flexWrap: "wrap" }}>
@@ -49,29 +50,40 @@ export function Home({ onAdd }: { onAdd: (kind: EntryKind) => void }) {
         <Stack spacing={3}>
           <NetWorth />
           <section>
-            <SectionTitle title="Where it went" />
-            {report.data && <CategoryBars categories={report.data.categories} linkTo={(id) => `/entries?month=${month}&category=${id}`} />}
+            <SectionTitle title="Where it went" link={`/insights?view=spending&month=${month}`} action="Compare" />
+            {report.data && (
+              <Stack spacing={2}>
+                <Suspense fallback={<Skeleton variant="rounded" height={220} />}><SpendingDonut categories={report.data.categories} /></Suspense>
+                <CategoryBars categories={report.data.categories} linkTo={(id) => `/entries?month=${month}&category=${id}`} />
+              </Stack>
+            )}
           </section>
           {goals.length > 0 && (
             <section>
-              <SectionTitle title="Goals" link="/goals" action="All goals" />
+              <SectionTitle title="Savings targets" link="/insights" action="Insights" />
               <Paper variant="outlined" sx={{ p: 2 }}>
-                <Stack spacing={2}>
-                  {goals.map((g) => (g.targetAmount > 0
-                    ? <Progress key={g.id} label={g.name} value={g.value} target={g.targetAmount} />
-                    : (
-                      <Stack key={g.id} direction="row" sx={{ justifyContent: "space-between" }}>
-                        <Typography variant="body2">{g.name}</Typography><Typography variant="body2">{formatRupees(g.value)}</Typography>
-                      </Stack>
-                    )))}
-                </Stack>
+                <Stack spacing={2.5}>{goals.map((g) => <GoalSummary key={g.goalId} outlook={g} />)}</Stack>
               </Paper>
             </section>
           )}
-          <Button component="a" href={`/api/export?from=${year}-01&to=${year}-12`} download={`budget-${year}.csv`}>Download {year} as CSV</Button>
+          <Button component={Link} to={`/reports?month=${month}`}>Report for {formatMonth(month)}</Button>
         </Stack>
       </Box>
     </Stack>
+  );
+}
+
+/** This period's saving against the plan, or the overall target if there is no plan. */
+function GoalSummary({ outlook: o }: { outlook: GoalOutlook }) {
+  const current = o.periods.at(-1);
+  return (
+    <div>
+      {current && current.planned > 0 && <Progress label={o.name} value={current.saved} target={current.planned} />}
+      {!(current && current.planned > 0) && (o.targetAmount > 0
+        ? <Progress label={o.name} value={o.value} target={o.targetAmount} />
+        : <Typography variant="body2">{o.name}: {formatRupees(o.value)}</Typography>)}
+      <PlanStatus outlook={o} />
+    </div>
   );
 }
 

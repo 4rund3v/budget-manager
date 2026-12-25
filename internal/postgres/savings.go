@@ -75,6 +75,7 @@ func (s *Store) CreateInvestment(ctx context.Context, ledgerID int64, i domain.I
 	row := models.Investment{
 		LedgerID: ledgerID, GoalID: i.GoalID, Name: i.Name, Platform: i.Platform, OpenedOn: i.OpenedOn,
 		OpeningInvested: int64(i.OpeningInvested), OpeningValue: int64(i.OpeningValue),
+		ExpectedReturn: i.ExpectedReturn, PaysInterest: i.PaysInterest,
 	}
 	err := row.Insert(ctx, s.db, boil.Infer())
 	return row.ID, translate(err)
@@ -90,6 +91,8 @@ func (s *Store) UpdateInvestment(ctx context.Context, ledgerID int64, i domain.I
 		models.InvestmentColumns.Platform:        i.Platform,
 		models.InvestmentColumns.OpeningInvested: int64(i.OpeningInvested),
 		models.InvestmentColumns.OpeningValue:    int64(i.OpeningValue),
+		models.InvestmentColumns.ExpectedReturn:  i.ExpectedReturn,
+		models.InvestmentColumns.PaysInterest:    i.PaysInterest,
 		models.InvestmentColumns.Archived:        i.Archived,
 	})
 	return requireChange(changed, err)
@@ -108,6 +111,7 @@ func (s *Store) Investments(ctx context.Context, ledgerID int64) ([]domain.Inves
 		investments[i] = domain.Investment{
 			ID: r.ID, GoalID: r.GoalID, Name: r.Name, Platform: r.Platform, OpenedOn: r.OpenedOn,
 			OpeningInvested: domain.Rupees(r.OpeningInvested), OpeningValue: domain.Rupees(r.OpeningValue), Archived: r.Archived,
+			ExpectedReturn: r.ExpectedReturn, PaysInterest: r.PaysInterest,
 		}
 	}
 	return investments, nil
@@ -140,7 +144,7 @@ func (s *Store) Valuations(ctx context.Context, ledgerID int64) ([]domain.Valuat
 func (s *Store) AddContribution(ctx context.Context, ledgerID int64, c domain.Contribution) error {
 	row := models.Contribution{
 		LedgerID: ledgerID, InvestmentID: c.InvestmentID, PersonID: null.NewInt64(c.PersonID, c.PersonID != 0),
-		Amount: int64(c.Amount), ContributedOn: c.On, Note: c.Note, Opening: c.Opening, ClientKey: c.ClientKey,
+		Amount: int64(c.Amount), ContributedOn: c.On, Note: c.Note, Opening: c.Opening, Interest: c.Interest, ClientKey: c.ClientKey,
 	}
 	err := translate(row.Insert(ctx, s.db, boil.Infer()))
 	if errors.Is(err, domain.ErrDuplicate) {
@@ -169,7 +173,7 @@ func (s *Store) Contributions(ctx context.Context, ledgerID int64) ([]domain.Con
 	for i, r := range rows {
 		contributions[i] = domain.Contribution{
 			ID: r.ID, InvestmentID: r.InvestmentID, PersonID: r.PersonID.Int64, Amount: domain.Rupees(r.Amount),
-			On: r.ContributedOn, Note: r.Note, Opening: r.Opening, ClientKey: r.ClientKey,
+			On: r.ContributedOn, Note: r.Note, Opening: r.Opening, Interest: r.Interest, ClientKey: r.ClientKey,
 		}
 	}
 	return contributions, nil

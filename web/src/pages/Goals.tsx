@@ -190,11 +190,14 @@ export function InvestmentDialog({ goals, goalId, investment, onClose }: { goals
   const [goal, setGoal] = useState(String(investment?.goalId ?? goalId ?? ""));
   const [invested, setInvested] = useState(investment ? String(investment.openingInvested) : "");
   const [value, setValue] = useState(investment ? String(investment.openingValue) : "");
+  const [rate, setRate] = useState(investment?.expectedReturn ? String(investment.expectedReturn) : "");
+  const [grows, setGrows] = useState(investment?.paysInterest ? "interest" : "value");
   const change = useChange(onClose);
   const send = (archived: boolean) => change.mutate({
     method: investment ? "PUT" : "POST", path: investment ? `/investments/${investment.id}` : "/investments",
     body: {
       name, platform, goalId: Number(goal), openingInvested: toRupees(invested), openingValue: toRupees(value || invested),
+      expectedReturn: Number(rate), paysInterest: grows === "interest",
       ...(investment ? { archived } : { openedOn: today() }),
     },
   });
@@ -211,6 +214,8 @@ export function InvestmentDialog({ goals, goalId, investment, onClose }: { goals
       <NameField label="Goal" noun="goal" path="/goals" required value={goal} onChange={setGoal} options={goals} />
       <AmountInput required label={`Put in ${when} (₹)`} value={invested} onChange={setInvested} />
       <AmountInput label={`Worth ${investment ? when : "now"} (₹)`} value={value} onChange={setValue} help="Leave empty if it is the same." />
+      <AmountInput label="Expected return (% a year)" value={rate} onChange={setRate} help="Used for estimates. Such as 7 for PPF, 8 for EPF, 10 for mutual funds and shares." />
+      <SelectInput label="How it grows" value={grows} onChange={setGrows} options={[["value", "I update its value"], ["interest", "Interest is added, as with PPF"]]} />
       {investment && investment.value !== 0 && <Typography variant="body2" color="text.secondary">You can close it once it is worth zero.</Typography>}
     </FormDialog>
   );

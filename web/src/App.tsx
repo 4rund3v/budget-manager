@@ -1,9 +1,12 @@
 import AccountBalance from "@mui/icons-material/AccountBalance";
 import AccountBalanceWallet from "@mui/icons-material/AccountBalanceWallet";
 import Add from "@mui/icons-material/Add";
+import Category from "@mui/icons-material/Category";
 import Celebration from "@mui/icons-material/Celebration";
+import Description from "@mui/icons-material/Description";
 import Flag from "@mui/icons-material/Flag";
 import HomeIcon from "@mui/icons-material/Home";
+import InsightsIcon from "@mui/icons-material/Insights";
 import Logout from "@mui/icons-material/Logout";
 import MoreHoriz from "@mui/icons-material/MoreHoriz";
 import PeopleIcon from "@mui/icons-material/People";
@@ -20,26 +23,31 @@ import { Link, Navigate, Route, Routes, useLocation } from "react-router";
 import { ApiError, type EntryKind, errorText, request, useAccounts } from "./api";
 import { EntryForm } from "./EntryForm";
 import { Accounts } from "./pages/Accounts";
+import { Categories } from "./pages/Categories";
 import { Entries } from "./pages/Entries";
 import { EventPage, Events } from "./pages/Events";
 import { Goals } from "./pages/Goals";
 import { Home } from "./pages/Home";
+import { Insights } from "./pages/Insights";
 import { InvestmentPage } from "./pages/InvestmentPage";
 import { Investments } from "./pages/Investments";
 import { Loans } from "./pages/Loans";
 import { Login } from "./pages/Login";
 import { People, PersonPage } from "./pages/People";
 import { Recurring } from "./pages/Recurring";
+import { Reports } from "./pages/Reports";
 
 const sidebarWidth = 240;
 const pages: [string, string, typeof Add][] = [
   ["/", "Home", HomeIcon], ["/entries", "Entries", ReceiptLong], ["/accounts", "Accounts", AccountBalanceWallet],
-  ["/investments", "Investments", TrendingUp], ["/goals", "Goals", Flag], ["/loans", "Loans", AccountBalance],
+  ["/investments", "Investments", TrendingUp], ["/goals", "Goals", Flag],
+  ["/insights", "Insights", InsightsIcon], ["/reports", "Reports", Description], ["/loans", "Loans", AccountBalance],
   ["/people", "People", PeopleIcon], ["/events", "Events", Celebration], ["/recurring", "Recurring", Repeat],
+  ["/categories", "Categories", Category],
 ];
 // A phone has room for these, and the rest are under More.
 const phonePages = 4;
-const widePages = ["/", "/goals", "/investments"];
+const widePages = ["/", "/goals", "/investments", "/insights"];
 
 export function App() {
   const accounts = useAccounts();
@@ -90,6 +98,9 @@ export function App() {
             <Route path="/goals" element={<Goals />} />
             <Route path="/investments" element={<Investments />} />
             <Route path="/investments/:id" element={<InvestmentPage />} />
+            <Route path="/categories" element={<Categories />} />
+            <Route path="/insights" element={<Insights />} />
+            <Route path="/reports" element={<Reports />} />
             <Route path="/loans" element={<Loans />} />
             <Route path="/people" element={<People />} />
             <Route path="/people/:id" element={<PersonPage />} />
@@ -103,7 +114,7 @@ export function App() {
       {!desktop && <PhoneNav section={section} onLogOut={() => void logOut()} />}
       {!desktop && ready && (
         <Fab color="primary" aria-label="Add entry" onClick={() => setAdding("expense")}
-          sx={{ position: "fixed", right: 20, bottom: "calc(76px + env(safe-area-inset-bottom))" }}>
+          sx={{ displayPrint: "none", position: "fixed", right: 20, bottom: "calc(76px + env(safe-area-inset-bottom))" }}>
           <Add />
         </Fab>
       )}
@@ -115,7 +126,7 @@ export function App() {
 function Sidebar({ section, canAdd, onAdd, onLogOut }: { section: string; canAdd: boolean; onAdd: () => void; onLogOut: () => void }) {
   return (
     <Box component="nav" aria-label="Main" sx={{
-      width: sidebarWidth, flexShrink: 0, height: "100vh", position: "sticky", top: 0, p: 2, display: "flex", flexDirection: "column", overflowY: "auto",
+      width: sidebarWidth, flexShrink: 0, height: "100vh", position: "sticky", top: 0, p: 2, display: "flex", displayPrint: "none", flexDirection: "column", overflowY: "auto",
       bgcolor: "#0a3a34", color: "#fff", "& .MuiListItemIcon-root": { color: "inherit", minWidth: 40 },
       "& .MuiListItemButton-root:hover": { bgcolor: "rgb(255 255 255 / 8%)" },
       "& .Mui-selected, & .Mui-selected:hover": { bgcolor: "rgb(255 255 255 / 16%) !important" },
@@ -127,7 +138,7 @@ function Sidebar({ section, canAdd, onAdd, onLogOut }: { section: string; canAdd
       </Button>
       <List disablePadding>
         {pages.map(([path, label, Icon]) => (
-          <ListItemButton key={path} component={Link} to={path} selected={section === path} aria-current={section === path ? "page" : undefined} sx={{ mb: 0.5 }}>
+          <ListItemButton key={path} component={Link} to={path} selected={section === path} aria-current={section === path ? "page" : undefined} sx={{ py: 0.75 }}>
             <ListItemIcon><Icon /></ListItemIcon><ListItemText primary={label} />
           </ListItemButton>
         ))}
@@ -142,7 +153,7 @@ function PhoneNav({ section, onLogOut }: { section: string; onLogOut: () => void
   const main = pages.slice(0, phonePages);
   return (
     <>
-      <Paper component="nav" aria-label="Main" elevation={3} square sx={{ position: "fixed", insetInline: 0, bottom: 0, pb: "env(safe-area-inset-bottom)", zIndex: 1 }}>
+      <Paper component="nav" aria-label="Main" elevation={3} square sx={{ displayPrint: "none", position: "fixed", insetInline: 0, bottom: 0, pb: "env(safe-area-inset-bottom)", zIndex: 1 }}>
         <BottomNavigation showLabels value={main.some(([path]) => path === section) ? section : "more"} sx={{ "& .MuiBottomNavigationAction-root": { minWidth: 0, px: 0.5 } }}>
           {main.map(([path, label, Icon]) => <BottomNavigationAction key={path} label={label} value={path} icon={<Icon />} component={Link} to={path} />)}
           <BottomNavigationAction label="More" value="more" icon={<MoreHoriz />} onClick={() => setOpen(true)} />

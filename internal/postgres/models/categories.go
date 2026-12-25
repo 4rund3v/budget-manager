@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/aarondl/null/v8"
 	"github.com/aarondl/sqlboiler/v4/boil"
 	"github.com/aarondl/sqlboiler/v4/queries"
 	"github.com/aarondl/sqlboiler/v4/queries/qm"
@@ -23,13 +24,14 @@ import (
 
 // Category is an object representing the database table.
 type Category struct {
-	ID       int64  `boil:"id" json:"id" toml:"id" yaml:"id"`
-	LedgerID int64  `boil:"ledger_id" json:"ledger_id" toml:"ledger_id" yaml:"ledger_id"`
-	Name     string `boil:"name" json:"name" toml:"name" yaml:"name"`
-	Kind     string `boil:"kind" json:"kind" toml:"kind" yaml:"kind"`
-	IsSalary bool   `boil:"is_salary" json:"is_salary" toml:"is_salary" yaml:"is_salary"`
-	Archived bool   `boil:"archived" json:"archived" toml:"archived" yaml:"archived"`
-	IsLoan   bool   `boil:"is_loan" json:"is_loan" toml:"is_loan" yaml:"is_loan"`
+	ID       int64      `boil:"id" json:"id" toml:"id" yaml:"id"`
+	LedgerID int64      `boil:"ledger_id" json:"ledger_id" toml:"ledger_id" yaml:"ledger_id"`
+	Name     string     `boil:"name" json:"name" toml:"name" yaml:"name"`
+	Kind     string     `boil:"kind" json:"kind" toml:"kind" yaml:"kind"`
+	IsSalary bool       `boil:"is_salary" json:"is_salary" toml:"is_salary" yaml:"is_salary"`
+	Archived bool       `boil:"archived" json:"archived" toml:"archived" yaml:"archived"`
+	IsLoan   bool       `boil:"is_loan" json:"is_loan" toml:"is_loan" yaml:"is_loan"`
+	ParentID null.Int64 `boil:"parent_id" json:"parent_id,omitempty" toml:"parent_id" yaml:"parent_id,omitempty"`
 
 	R *categoryR `boil:"-" json:"-" toml:"-" yaml:"-"`
 	L categoryL  `boil:"-" json:"-" toml:"-" yaml:"-"`
@@ -43,6 +45,7 @@ var CategoryColumns = struct {
 	IsSalary string
 	Archived string
 	IsLoan   string
+	ParentID string
 }{
 	ID:       "id",
 	LedgerID: "ledger_id",
@@ -51,6 +54,7 @@ var CategoryColumns = struct {
 	IsSalary: "is_salary",
 	Archived: "archived",
 	IsLoan:   "is_loan",
+	ParentID: "parent_id",
 }
 
 var CategoryTableColumns = struct {
@@ -61,6 +65,7 @@ var CategoryTableColumns = struct {
 	IsSalary string
 	Archived string
 	IsLoan   string
+	ParentID string
 }{
 	ID:       "categories.id",
 	LedgerID: "categories.ledger_id",
@@ -69,9 +74,48 @@ var CategoryTableColumns = struct {
 	IsSalary: "categories.is_salary",
 	Archived: "categories.archived",
 	IsLoan:   "categories.is_loan",
+	ParentID: "categories.parent_id",
 }
 
 // Generated where
+
+type whereHelpernull_Int64 struct{ field string }
+
+func (w whereHelpernull_Int64) EQ(x null.Int64) qm.QueryMod {
+	return qmhelper.WhereNullEQ(w.field, false, x)
+}
+func (w whereHelpernull_Int64) NEQ(x null.Int64) qm.QueryMod {
+	return qmhelper.WhereNullEQ(w.field, true, x)
+}
+func (w whereHelpernull_Int64) LT(x null.Int64) qm.QueryMod {
+	return qmhelper.Where(w.field, qmhelper.LT, x)
+}
+func (w whereHelpernull_Int64) LTE(x null.Int64) qm.QueryMod {
+	return qmhelper.Where(w.field, qmhelper.LTE, x)
+}
+func (w whereHelpernull_Int64) GT(x null.Int64) qm.QueryMod {
+	return qmhelper.Where(w.field, qmhelper.GT, x)
+}
+func (w whereHelpernull_Int64) GTE(x null.Int64) qm.QueryMod {
+	return qmhelper.Where(w.field, qmhelper.GTE, x)
+}
+func (w whereHelpernull_Int64) IN(slice []int64) qm.QueryMod {
+	values := make([]any, 0, len(slice))
+	for _, value := range slice {
+		values = append(values, value)
+	}
+	return qm.WhereIn(fmt.Sprintf("%s IN ?", w.field), values...)
+}
+func (w whereHelpernull_Int64) NIN(slice []int64) qm.QueryMod {
+	values := make([]any, 0, len(slice))
+	for _, value := range slice {
+		values = append(values, value)
+	}
+	return qm.WhereNotIn(fmt.Sprintf("%s NOT IN ?", w.field), values...)
+}
+
+func (w whereHelpernull_Int64) IsNull() qm.QueryMod    { return qmhelper.WhereIsNull(w.field) }
+func (w whereHelpernull_Int64) IsNotNull() qm.QueryMod { return qmhelper.WhereIsNotNull(w.field) }
 
 var CategoryWhere = struct {
 	ID       whereHelperint64
@@ -81,6 +125,7 @@ var CategoryWhere = struct {
 	IsSalary whereHelperbool
 	Archived whereHelperbool
 	IsLoan   whereHelperbool
+	ParentID whereHelpernull_Int64
 }{
 	ID:       whereHelperint64{field: "\"categories\".\"id\""},
 	LedgerID: whereHelperint64{field: "\"categories\".\"ledger_id\""},
@@ -89,6 +134,7 @@ var CategoryWhere = struct {
 	IsSalary: whereHelperbool{field: "\"categories\".\"is_salary\""},
 	Archived: whereHelperbool{field: "\"categories\".\"archived\""},
 	IsLoan:   whereHelperbool{field: "\"categories\".\"is_loan\""},
+	ParentID: whereHelpernull_Int64{field: "\"categories\".\"parent_id\""},
 }
 
 // CategoryRels is where relationship names are stored.
@@ -128,9 +174,9 @@ func (r *categoryR) GetLedger() *Ledger {
 type categoryL struct{}
 
 var (
-	categoryAllColumns            = []string{"id", "ledger_id", "name", "kind", "is_salary", "archived", "is_loan"}
+	categoryAllColumns            = []string{"id", "ledger_id", "name", "kind", "is_salary", "archived", "is_loan", "parent_id"}
 	categoryColumnsWithoutDefault = []string{"ledger_id", "name", "kind"}
-	categoryColumnsWithDefault    = []string{"id", "is_salary", "archived", "is_loan"}
+	categoryColumnsWithDefault    = []string{"id", "is_salary", "archived", "is_loan", "parent_id"}
 	categoryPrimaryKeyColumns     = []string{"id"}
 	categoryGeneratedColumns      = []string{"id"}
 )

@@ -116,7 +116,7 @@ func TestEventsAndExport(t *testing.T) {
 		return rec.Body.String()
 	}
 	year := export("from=2026-01&to=2026-12")
-	if want := "2026-12-30,2026-12,expense,9000,Travel,Bank,,,Goa,,upi,"; !strings.Contains(year, want) || strings.Count(year, "\n") != 2 {
+	if want := "2026-12-30,2026-12,expense,9000,Travel,,Bank,,,Goa,,upi,"; !strings.Contains(year, want) || strings.Count(year, "\n") != 2 {
 		t.Errorf("2026 export:\n%s", year)
 	}
 	if january := export("month=2027-01"); !strings.Contains(january, `"'=HYPERLINK(""x"")"`) {

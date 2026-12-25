@@ -33,6 +33,7 @@ type Contribution struct {
 	Note          string     `boil:"note" json:"note" toml:"note" yaml:"note"`
 	ClientKey     string     `boil:"client_key" json:"client_key" toml:"client_key" yaml:"client_key"`
 	Opening       bool       `boil:"opening" json:"opening" toml:"opening" yaml:"opening"`
+	Interest      bool       `boil:"interest" json:"interest" toml:"interest" yaml:"interest"`
 
 	R *contributionR `boil:"-" json:"-" toml:"-" yaml:"-"`
 	L contributionL  `boil:"-" json:"-" toml:"-" yaml:"-"`
@@ -48,6 +49,7 @@ var ContributionColumns = struct {
 	Note          string
 	ClientKey     string
 	Opening       string
+	Interest      string
 }{
 	ID:            "id",
 	LedgerID:      "ledger_id",
@@ -58,6 +60,7 @@ var ContributionColumns = struct {
 	Note:          "note",
 	ClientKey:     "client_key",
 	Opening:       "opening",
+	Interest:      "interest",
 }
 
 var ContributionTableColumns = struct {
@@ -70,6 +73,7 @@ var ContributionTableColumns = struct {
 	Note          string
 	ClientKey     string
 	Opening       string
+	Interest      string
 }{
 	ID:            "contributions.id",
 	LedgerID:      "contributions.ledger_id",
@@ -80,47 +84,10 @@ var ContributionTableColumns = struct {
 	Note:          "contributions.note",
 	ClientKey:     "contributions.client_key",
 	Opening:       "contributions.opening",
+	Interest:      "contributions.interest",
 }
 
 // Generated where
-
-type whereHelpernull_Int64 struct{ field string }
-
-func (w whereHelpernull_Int64) EQ(x null.Int64) qm.QueryMod {
-	return qmhelper.WhereNullEQ(w.field, false, x)
-}
-func (w whereHelpernull_Int64) NEQ(x null.Int64) qm.QueryMod {
-	return qmhelper.WhereNullEQ(w.field, true, x)
-}
-func (w whereHelpernull_Int64) LT(x null.Int64) qm.QueryMod {
-	return qmhelper.Where(w.field, qmhelper.LT, x)
-}
-func (w whereHelpernull_Int64) LTE(x null.Int64) qm.QueryMod {
-	return qmhelper.Where(w.field, qmhelper.LTE, x)
-}
-func (w whereHelpernull_Int64) GT(x null.Int64) qm.QueryMod {
-	return qmhelper.Where(w.field, qmhelper.GT, x)
-}
-func (w whereHelpernull_Int64) GTE(x null.Int64) qm.QueryMod {
-	return qmhelper.Where(w.field, qmhelper.GTE, x)
-}
-func (w whereHelpernull_Int64) IN(slice []int64) qm.QueryMod {
-	values := make([]any, 0, len(slice))
-	for _, value := range slice {
-		values = append(values, value)
-	}
-	return qm.WhereIn(fmt.Sprintf("%s IN ?", w.field), values...)
-}
-func (w whereHelpernull_Int64) NIN(slice []int64) qm.QueryMod {
-	values := make([]any, 0, len(slice))
-	for _, value := range slice {
-		values = append(values, value)
-	}
-	return qm.WhereNotIn(fmt.Sprintf("%s NOT IN ?", w.field), values...)
-}
-
-func (w whereHelpernull_Int64) IsNull() qm.QueryMod    { return qmhelper.WhereIsNull(w.field) }
-func (w whereHelpernull_Int64) IsNotNull() qm.QueryMod { return qmhelper.WhereIsNotNull(w.field) }
 
 var ContributionWhere = struct {
 	ID            whereHelperint64
@@ -132,6 +99,7 @@ var ContributionWhere = struct {
 	Note          whereHelperstring
 	ClientKey     whereHelperstring
 	Opening       whereHelperbool
+	Interest      whereHelperbool
 }{
 	ID:            whereHelperint64{field: "\"contributions\".\"id\""},
 	LedgerID:      whereHelperint64{field: "\"contributions\".\"ledger_id\""},
@@ -142,6 +110,7 @@ var ContributionWhere = struct {
 	Note:          whereHelperstring{field: "\"contributions\".\"note\""},
 	ClientKey:     whereHelperstring{field: "\"contributions\".\"client_key\""},
 	Opening:       whereHelperbool{field: "\"contributions\".\"opening\""},
+	Interest:      whereHelperbool{field: "\"contributions\".\"interest\""},
 }
 
 // ContributionRels is where relationship names are stored.
@@ -181,9 +150,9 @@ func (r *contributionR) GetLedger() *Ledger {
 type contributionL struct{}
 
 var (
-	contributionAllColumns            = []string{"id", "ledger_id", "investment_id", "person_id", "amount", "contributed_on", "note", "client_key", "opening"}
+	contributionAllColumns            = []string{"id", "ledger_id", "investment_id", "person_id", "amount", "contributed_on", "note", "client_key", "opening", "interest"}
 	contributionColumnsWithoutDefault = []string{"ledger_id", "investment_id", "amount", "contributed_on", "client_key"}
-	contributionColumnsWithDefault    = []string{"id", "person_id", "note", "opening"}
+	contributionColumnsWithDefault    = []string{"id", "person_id", "note", "opening", "interest"}
 	contributionPrimaryKeyColumns     = []string{"id"}
 	contributionGeneratedColumns      = []string{"id"}
 )

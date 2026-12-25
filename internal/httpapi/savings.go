@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"math"
 	"net/http"
 	"strings"
 	"time"
@@ -36,18 +37,21 @@ type shareJSON struct {
 }
 
 type investmentJSON struct {
-	ID              int64       `json:"id"`
-	GoalID          int64       `json:"goalId"`
-	Name            string      `json:"name"`
-	Platform        string      `json:"platform"`
-	OpenedOn        string      `json:"openedOn"`
-	OpeningInvested int64       `json:"openingInvested"`
-	OpeningValue    int64       `json:"openingValue"`
-	Archived        bool        `json:"archived"`
-	Invested        int64       `json:"invested"`
-	Value           int64       `json:"value"`
-	ValuedOn        string      `json:"valuedOn"`
-	Shares          []shareJSON `json:"shares"`
+	ID              int64  `json:"id"`
+	GoalID          int64  `json:"goalId"`
+	Name            string `json:"name"`
+	Platform        string `json:"platform"`
+	OpenedOn        string `json:"openedOn"`
+	OpeningInvested int64  `json:"openingInvested"`
+	OpeningValue    int64  `json:"openingValue"`
+	// ExpectedReturn is a yearly percentage, such as 7.1.
+	ExpectedReturn float64     `json:"expectedReturn"`
+	PaysInterest   bool        `json:"paysInterest"`
+	Archived       bool        `json:"archived"`
+	Invested       int64       `json:"invested"`
+	Value          int64       `json:"value"`
+	ValuedOn       string      `json:"valuedOn"`
+	Shares         []shareJSON `json:"shares"`
 }
 
 func (s *Server) listSavings(w http.ResponseWriter, r *http.Request, session service.Session) {
@@ -76,7 +80,7 @@ func (s *Server) listSavings(w http.ResponseWriter, r *http.Request, session ser
 	for i, v := range investments {
 		out.Investments[i] = investmentJSON{
 			v.ID, v.GoalID, v.Name, v.Platform, v.OpenedOn.Format(time.DateOnly), int64(v.OpeningInvested),
-			int64(v.OpeningValue), v.Archived, int64(v.Invested), int64(v.Value), v.ValuedOn.Format(time.DateOnly), make([]shareJSON, len(v.Shares)),
+			int64(v.OpeningValue), float64(v.ExpectedReturn) / 100, v.PaysInterest, v.Archived, int64(v.Invested), int64(v.Value), v.ValuedOn.Format(time.DateOnly), make([]shareJSON, len(v.Shares)),
 		}
 		for j, share := range v.Shares {
 			out.Investments[i].Shares[j] = shareJSON{share.PersonID, int64(share.Amount)}
@@ -143,10 +147,15 @@ func (s *Server) setTarget(w http.ResponseWriter, r *http.Request, session servi
 	s.done(w, r, err)
 }
 
+// toHundredths converts a percentage to hundredths of a percent.
+func toHundredths(percent float64) int { return int(math.Round(percent * 100)) }
+
 func (s *Server) addInvestment(w http.ResponseWriter, r *http.Request, session service.Session) {
 	var body struct {
 		Name, Platform, OpenedOn              string
 		GoalID, OpeningInvested, OpeningValue int64
+		ExpectedReturn                        float64
+		PaysInterest                          bool
 	}
 	err := readJSON(w, r, &body)
 	var openedOn time.Time
@@ -158,6 +167,7 @@ func (s *Server) addInvestment(w http.ResponseWriter, r *http.Request, session s
 		id, err = s.savings.AddInvestment(r.Context(), session, domain.Investment{
 			GoalID: body.GoalID, Name: strings.TrimSpace(body.Name), Platform: strings.TrimSpace(body.Platform), OpenedOn: openedOn,
 			OpeningInvested: domain.Rupees(body.OpeningInvested), OpeningValue: domain.Rupees(body.OpeningValue),
+			ExpectedReturn: toHundredths(body.ExpectedReturn), PaysInterest: body.PaysInterest,
 		})
 	}
 	s.created(w, r, id, err)
@@ -167,7 +177,8 @@ func (s *Server) changeInvestment(w http.ResponseWriter, r *http.Request, sessio
 	var body struct {
 		Name, Platform                        string
 		GoalID, OpeningInvested, OpeningValue int64
-		Archived                              bool
+		ExpectedReturn                        float64
+		PaysInterest, Archived                bool
 	}
 	id, err := pathID(r)
 	if err == nil {
@@ -177,6 +188,7 @@ func (s *Server) changeInvestment(w http.ResponseWriter, r *http.Request, sessio
 		err = s.savings.ChangeInvestment(r.Context(), session, domain.Investment{
 			ID: id, GoalID: body.GoalID, Name: strings.TrimSpace(body.Name), Platform: strings.TrimSpace(body.Platform),
 			OpeningInvested: domain.Rupees(body.OpeningInvested), OpeningValue: domain.Rupees(body.OpeningValue), Archived: body.Archived,
+			ExpectedReturn: toHundredths(body.ExpectedReturn), PaysInterest: body.PaysInterest,
 		})
 	}
 	s.done(w, r, err)
@@ -205,7 +217,7 @@ func (s *Server) addContribution(w http.ResponseWriter, r *http.Request, session
 	var body struct {
 		Amount, Date, Note, ClientKey string
 		PersonID                      int64
-		Opening                       bool
+		Opening, Interest             bool
 	}
 	id, err := pathID(r)
 	if err == nil {
@@ -218,7 +230,7 @@ func (s *Server) addContribution(w http.ResponseWriter, r *http.Request, session
 	if err == nil {
 		err = s.savings.AddContribution(r.Context(), session, domain.Contribution{
 			InvestmentID: id, PersonID: body.PersonID, Amount: from.Amount, On: from.From,
-			Note: strings.TrimSpace(body.Note), Opening: body.Opening, ClientKey: body.ClientKey,
+			Note: strings.TrimSpace(body.Note), Opening: body.Opening, Interest: body.Interest, ClientKey: body.ClientKey,
 		})
 	}
 	s.done(w, r, err)
@@ -246,6 +258,7 @@ type contributionJSON struct {
 	PersonID int64  `json:"personId,omitempty"`
 	Note     string `json:"note"`
 	Opening  bool   `json:"opening"`
+	Interest bool   `json:"interest"`
 }
 
 func (s *Server) investmentHistory(w http.ResponseWriter, r *http.Request, session service.Session) {
@@ -267,7 +280,7 @@ func (s *Server) investmentHistory(w http.ResponseWriter, r *http.Request, sessi
 		out.Growth[i] = growthJSON{g.On.Format(time.DateOnly), int64(g.Value), int64(g.Added), int64(g.Gain)}
 	}
 	for i, c := range contributions {
-		out.Contributions[i] = contributionJSON{c.ID, c.On.Format(time.DateOnly), int64(c.Amount), c.PersonID, c.Note, c.Opening}
+		out.Contributions[i] = contributionJSON{c.ID, c.On.Format(time.DateOnly), int64(c.Amount), c.PersonID, c.Note, c.Opening, c.Interest}
 	}
 	writeJSON(w, http.StatusOK, out)
 }

@@ -5,6 +5,19 @@ Household budget and expense tracking, self-hosted on k3s. Go, PostgreSQL, React
 Open [docs/index.html](docs/index.html) in a browser for the design, a team walkthrough and
 [installation](docs/deployment.html).
 
+## Backups and recovery
+
+The cluster dumps the database every night. This also copies it to your computer every week:
+
+    scripts/setup-weekly-copy.sh USER@MACHINE DIRECTORY
+
+To recover on a new k3s machine, install the app and then restore the newest copy:
+
+    scripts/deploy.sh USER@MACHINE
+    scripts/restore.sh USER@MACHINE budget-DATE.dump
+
+The full steps are under [disaster recovery](docs/deployment.html#recovery).
+
 ## Development
 
 Needs Go 1.26, Node 24 and Docker.

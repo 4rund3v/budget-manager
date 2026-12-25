@@ -1,4 +1,5 @@
 import AccountBalance from "@mui/icons-material/AccountBalance";
+import BakeryDining from "@mui/icons-material/BakeryDining";
 import Bolt from "@mui/icons-material/Bolt";
 import CardGiftcard from "@mui/icons-material/CardGiftcard";
 import Checkroom from "@mui/icons-material/Checkroom";
@@ -32,6 +33,7 @@ const byName: [RegExp, Icon, string][] = [
   [/loan|\bemi\b/i, AccountBalance, "#6a4ce2"],
   [/lent|borrow|repay/i, Handshake, "#6a4ce2"],
   [/grocer/i, LocalGroceryStore, "#008a17"],
+  [/baker|cake/i, BakeryDining, "#a87300"],
   [/food|restaurant|dining/i, Restaurant, "#d9581a"],
   [/insurance/i, HealthAndSafety, "#257de0"],
   [/medic|doctor|health/i, MedicalServices, "#d43a3b"],

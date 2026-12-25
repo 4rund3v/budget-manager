@@ -53,22 +53,63 @@ scripts/add-user.sh USER@MACHINE NAME "Display name"</code></pre>
 <h2>If something is wrong</h2>
 <pre><code>kubectl -n budget-manager get pods
 kubectl -n budget-manager logs deploy/budget</code></pre>
-<h2>Backups</h2>
+<h2 id="backups">Backups</h2>
 <pre class="mermaid">
 flowchart LR
-  D[(PostgreSQL)] -->|nightly dump| V[Backup volume]
-  D -->|weekly dump and copy| M[Another machine]
-  M -->|practice restore| T[(Scratch database)]
+  D[(PostgreSQL)] -->|every night| V[Backup volume, 14 days]
+  D -->|once a week| M[Your computer]
+  M -->|restore.sh| N[(New or repaired cluster)]
 </pre>
-<p>Copy <code>scripts/push-backup.sh</code> to the k3s machine and add the weekly copy to your crontab there. Then practise a restore on your computer:</p>
-<pre><code>0 4 * * 0  $HOME/push-backup.sh user@machine:/backups/
-
-scripts/test-db.sh scripts/test-restore.sh budget-2027-01-03.dump</code></pre>
-<p>A backup counts only once it has been restored. The weekly copy leaves the cluster, so losing the cluster's disk can lose up to a week of entries. Copy daily to shrink that.</p>
+<table>
+<tr><th>Copy</th><th>Protects against</th></tr>
+<tr><td>Nightly, on the k3s machine</td><td>A mistake or a bad release</td></tr>
+<tr><td>Weekly, on another computer</td><td>Losing the k3s machine or its disk</td></tr>
+</table>
+<p>Both are compressed PostgreSQL dumps. Each holds everything: users, accounts, entries, goals and investments. Treat them as private.</p>
+<h3>The weekly copy</h3>
+<p>Run this once on the computer that receives the copies. It needs an SSH server and rsync:</p>
+<pre><code>scripts/setup-weekly-copy.sh USER@MACHINE DIRECTORY</code></pre>
+<pre class="mermaid">
+flowchart TD
+  H[Every hour] --> W{Copied this week?}
+  W -->|yes| Q[Do nothing]
+  W -->|no| R{Computer reachable?}
+  R -->|no| Q
+  R -->|yes| C[Dump, check, copy] --> S[Remember the week]
+</pre>
+<ul>
+<li>Weeks start on Monday. If the computer is off, the copy is made within an hour of its return.</li>
+<li>If a copy fails, it is tried again an hour later. The reason is in <code>~/budget-backup/log</code> on the k3s machine.</li>
+<li>The SSH key has no password, so it is limited: it works only from the k3s machine, and can only add files to that directory.</li>
+<li>The computer's address is fixed at setup. Reserve it in the router, or run the setup again when it changes. If another device takes the address, its identity does not match and nothing is sent.</li>
+<li>Old copies are never deleted. Each one is small.</li>
+<li>For a copy right away: <code>~/budget-backup/push-backup.sh USER@COMPUTER --now</code> on the k3s machine.</li>
+</ul>
+<h2 id="recovery">Disaster recovery</h2>
+<h3>The k3s machine is lost</h3>
+<p>You need this repository and the newest <code>budget-DATE.dump</code> from the weekly copies.</p>
+<ol>
+<li>On the new machine, install <a href="https://docs.k3s.io/quick-start">k3s</a> and <a href="https://helm.sh/docs/intro/install/">Helm</a>. Copy <code>/etc/rancher/k3s/k3s.yaml</code> to <code>~/.kube/config</code>, and make your user its owner.</li>
+<li>From this repository, on a computer with Docker, install the app with an empty database: <code>scripts/deploy.sh USER@MACHINE</code></li>
+<li>Restore: <code>scripts/restore.sh USER@MACHINE budget-DATE.dump</code>. It shows how many entries the backup has, then asks before using it.</li>
+<li>Open <code>https://MACHINE-IP:8443</code> and log in with your usual name and password. Compare the account balances with your bank.</li>
+<li>Enter anything recorded after the date of the backup.</li>
+<li>Run <code>scripts/setup-weekly-copy.sh</code> again. If you used a Tailscale certificate, set that up again too.</li>
+</ol>
+<p>The database password and the self-signed certificate are made anew, so they need no backup. Browsers warn about the new certificate once.</p>
+<h3>The machine is fine, but the data is wrong</h3>
+<p>Use a nightly dump, which is at most a day old. On the k3s machine, copy one out:</p>
+<pre><code>sudo sh -c 'ls /var/lib/rancher/k3s/storage/*_budget-manager_backups/'
+sudo sh -c 'cat /var/lib/rancher/k3s/storage/*_budget-manager_backups/budget-DATE.dump' &gt; budget-DATE.dump</code></pre>
+<p>Then run <code>scripts/restore.sh</code> as above. It keeps the current database as <code>budget_before_DATE</code>, so a restore can be undone.</p>
+<h3>Practise</h3>
+<p>A backup counts only once it has been restored. This uses a throwaway database on your computer and changes nothing else:</p>
+<pre><code>scripts/test-db.sh scripts/test-restore.sh budget-DATE.dump</code></pre>
+<p>With a weekly copy, losing the machine can lose up to a week of entries, or more if the computer stays away longer.</p>
 <h2>Release steps</h2>
 <ol>
 <li>Run <code>make check</code>.</li>
-<li>Run <code>push-backup.sh</code> on the k3s machine, since migrations run at startup.</li>
+<li>Make a copy with <code>push-backup.sh --now</code>, since migrations run at startup.</li>
 <li>Run <code>scripts/deploy.sh USER@MACHINE</code>. The app is briefly unavailable while the new copy starts.</li>
 </ol>
 </main>

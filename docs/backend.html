@@ -143,6 +143,7 @@ sequenceDiagram
   S-->>API: goals and investments
   API-->>App: JSON
 </pre>
+<p>Insights follow the same path. <code>domain/outlook.go</code> holds the projections and comparisons, and <code>service/insights.go</code> loads what they need. The browser only draws the results.</p>
 <p>Loans work the same way: <code>service.Loans</code> loads the terms and payments, and <code>domain.Loan</code> works out the interest and the payments left. Both are plain calculations, so their tests need no database.</p>
 <p>On start, the service waits up to 90 seconds for the database, connects, applies pending migrations and then listens. On a stop signal, it lets running requests finish for up to 10 seconds. Settings are <code>DATABASE_URL</code> (required), <code>LISTEN_ADDR</code>, <code>ADMIN_ADDR</code> and <code>TIMEZONE</code>.</p>
 <h2>Tests</h2>

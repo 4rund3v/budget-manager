@@ -101,6 +101,7 @@ func (s *Server) addAccount(w http.ResponseWriter, r *http.Request, session serv
 
 type categoryJSON struct {
 	ID       int64  `json:"id"`
+	ParentID int64  `json:"parentId,omitempty"`
 	Name     string `json:"name"`
 	Kind     string `json:"kind"`
 	IsSalary bool   `json:"isSalary"`
@@ -116,7 +117,7 @@ func (s *Server) listCategories(w http.ResponseWriter, r *http.Request, session 
 	}
 	out := make([]categoryJSON, len(categories))
 	for i, c := range categories {
-		out[i] = categoryJSON{c.ID, c.Name, string(c.Kind), c.IsSalary, c.IsLoan, c.Archived}
+		out[i] = categoryJSON{c.ID, c.ParentID, c.Name, string(c.Kind), c.IsSalary, c.IsLoan, c.Archived}
 	}
 	writeJSON(w, http.StatusOK, out)
 }
@@ -125,15 +126,28 @@ func (s *Server) addCategory(w http.ResponseWriter, r *http.Request, session ser
 	var body struct {
 		Name, Kind string
 		IsSalary   bool
+		ParentID   int64
 	}
 	if err := readJSON(w, r, &body); err != nil {
 		s.fail(w, r, err)
 		return
 	}
 	id, err := s.ledger.AddCategory(r.Context(), session, domain.Category{
-		Name: strings.TrimSpace(body.Name), Kind: domain.EntryKind(body.Kind), IsSalary: body.IsSalary,
+		Name: strings.TrimSpace(body.Name), Kind: domain.EntryKind(body.Kind), IsSalary: body.IsSalary, ParentID: body.ParentID,
 	})
 	s.created(w, r, id, err)
+}
+
+func (s *Server) moveCategory(w http.ResponseWriter, r *http.Request, session service.Session) {
+	var body struct{ ParentID int64 }
+	id, err := pathID(r)
+	if err == nil {
+		err = readJSON(w, r, &body)
+	}
+	if err == nil {
+		err = s.ledger.MoveCategory(r.Context(), session, id, body.ParentID)
+	}
+	s.done(w, r, err)
 }
 
 type entryJSON struct {
@@ -265,15 +279,16 @@ func toTotalsJSON(month domain.BudgetMonth, t domain.Totals) totalsJSON {
 }
 
 type categoryTotalJSON struct {
-	CategoryID int64  `json:"categoryId"`
-	Name       string `json:"name"`
-	Amount     int64  `json:"amount"`
+	CategoryID int64               `json:"categoryId"`
+	Name       string              `json:"name"`
+	Amount     int64               `json:"amount"`
+	Within     []categoryTotalJSON `json:"within"`
 }
 
 func toCategoryTotals(totals []domain.CategoryTotal) []categoryTotalJSON {
 	out := make([]categoryTotalJSON, len(totals))
 	for i, c := range totals {
-		out[i] = categoryTotalJSON{c.CategoryID, c.Name, int64(c.Amount)}
+		out[i] = categoryTotalJSON{c.CategoryID, c.Name, int64(c.Amount), toCategoryTotals(c.Within)}
 	}
 	return out
 }

@@ -124,7 +124,7 @@ func (v *Savings) SetValuation(ctx context.Context, s Session, value domain.Valu
 	return v.store.SetValuation(ctx, s.LedgerID, value)
 }
 
-// AddContribution records money from salary, an employer or another person. It raises the
+// AddContribution records interest, or money from salary, an employer or another person. It raises the
 // goal and stays out of the user's own reports.
 func (v *Savings) AddContribution(ctx context.Context, s Session, c domain.Contribution) error {
 	if _, err := uuid.Parse(c.ClientKey); err != nil {
@@ -136,12 +136,31 @@ func (v *Savings) AddContribution(ctx context.Context, s Session, c domain.Contr
 	if utf8.RuneCountInString(c.Note) > maxNoteLength {
 		return ErrNoteTooLong
 	}
+	if c.Interest {
+		if err := v.checkInterest(ctx, s, c); err != nil {
+			return err
+		}
+	}
 	if c.Opening {
 		if err := v.checkOpeningShare(ctx, s, c); err != nil {
 			return err
 		}
 	}
 	return v.store.AddContribution(ctx, s.LedgerID, c)
+}
+
+func (v *Savings) checkInterest(ctx context.Context, s Session, c domain.Contribution) error {
+	if c.Opening || c.PersonID != 0 {
+		return domain.ErrInterest
+	}
+	investment, err := v.find(ctx, s, c.InvestmentID)
+	if err != nil {
+		return err
+	}
+	if c.On.Before(investment.OpenedOn) || c.On.After(v.today()) {
+		return domain.ErrInterestDate
+	}
+	return nil
 }
 
 func (v *Savings) checkOpeningShare(ctx context.Context, s Session, c domain.Contribution) error {
@@ -273,7 +292,7 @@ func (v *Savings) flows(ctx context.Context, s Session) ([]domain.Flow, []domain
 		if c.Opening {
 			continue
 		}
-		flows = append(flows, domain.Flow{InvestmentID: c.InvestmentID, On: c.On, Amount: c.Amount, Month: domain.SalaryMonth(c.On)})
+		flows = append(flows, domain.Flow{InvestmentID: c.InvestmentID, On: c.On, Amount: c.Amount, Month: domain.SalaryMonth(c.On), Interest: c.Interest})
 	}
 	return flows, contributions, nil
 }

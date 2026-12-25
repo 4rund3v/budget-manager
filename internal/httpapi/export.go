@@ -38,11 +38,11 @@ func (s *Server) export(w http.ResponseWriter, r *http.Request, session service.
 		return // the client has gone
 	}
 	out := csv.NewWriter(w)
-	rows := [][]string{{"Date", "Month", "Kind", "Amount", "Category", "Account", "To account", "Person", "Event", "Investment", "Paid by", "Note"}}
+	rows := [][]string{{"Date", "Month", "Kind", "Amount", "Category", "Part of", "Account", "To account", "Person", "Event", "Investment", "Paid by", "Note"}}
 	for _, e := range entries {
 		rows = append(rows, []string{
 			e.OccurredOn.Format(time.DateOnly), e.BudgetMonth.String(), string(e.Kind), strconv.FormatInt(int64(e.Amount), 10),
-			cell(names.categories[e.CategoryID]), cell(names.accounts[e.AccountID]), cell(names.accounts[e.ToAccountID]),
+			cell(names.categories[e.CategoryID]), cell(names.groups[e.CategoryID]), cell(names.accounts[e.AccountID]), cell(names.accounts[e.ToAccountID]),
 			cell(names.people[e.PersonID]), cell(names.events[e.EventID]), cell(names.investments[e.InvestmentID]), e.PaymentMethod, cell(e.Note),
 		})
 	}
@@ -51,17 +51,20 @@ func (s *Server) export(w http.ResponseWriter, r *http.Request, session service.
 	}
 }
 
-type nameLists struct{ categories, accounts, people, events, investments map[int64]string }
+type nameLists struct{ categories, groups, accounts, people, events, investments map[int64]string }
 
 func (s *Server) names(r *http.Request, session service.Session) (nameLists, error) {
 	ctx := r.Context()
-	n := nameLists{map[int64]string{}, map[int64]string{}, map[int64]string{}, map[int64]string{}, map[int64]string{}}
+	n := nameLists{map[int64]string{}, map[int64]string{}, map[int64]string{}, map[int64]string{}, map[int64]string{}, map[int64]string{}}
 	categories, err := s.ledger.Categories(ctx, session)
 	if err != nil {
 		return n, err
 	}
 	for _, c := range categories {
 		n.categories[c.ID] = c.Name
+	}
+	for _, c := range categories {
+		n.groups[c.ID] = n.categories[c.ParentID]
 	}
 	accounts, err := s.ledger.Accounts(ctx, session)
 	if err != nil {
