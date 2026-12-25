@@ -175,3 +175,49 @@ func TestSomeoneElsesGoalIsNotMyWorth(t *testing.T) {
 	w.send("PUT", path, map[string]any{"name": "Retirement", "personId": kid}, 204)
 	check(0, 10000)
 }
+
+// Salary often arrives on the 29th and is invested at once, so both count for January.
+func TestLateSavingCountsForNextMonth(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	w.clock.set("2026-12-29")
+	fund := func(name, frequency string) any {
+		goal := w.send("POST", "/api/goals", map[string]any{"name": name, "frequency": frequency}, 201)["id"]
+		return w.send("POST", "/api/investments", map[string]any{"name": name, "goalId": goal, "openedOn": "2026-12-01"}, 201)["id"]
+	}
+	monthly, yearly := fund("Monthly", "monthly"), fund("Yearly", "yearly")
+	w.entry("income", "100000", "Salary", "2026-12-29", nil, 201)
+	w.entry("saving", "20000", "", "2026-12-29", map[string]any{"investmentId": monthly}, 201)
+	w.entry("saving", "500", "", "2026-12-24", map[string]any{"investmentId": monthly}, 201)
+	w.entry("saving", "300", "", "2026-12-29", map[string]any{"investmentId": monthly, "month": "2026-12"}, 201)
+	w.send("POST", fmt.Sprintf("/api/investments/%v/contributions", monthly), map[string]any{
+		"amount": "1000", "date": "2026-12-30", "clientKey": "40000000-0000-0000-0000-000000000001",
+	}, 204)
+	w.entry("saving", "700", "", "2027-03-30", map[string]any{"investmentId": yearly}, 201)
+
+	saved := func(name string) any {
+		for _, g := range w.send("GET", "/api/savings", nil, 200)["goals"].([]any) {
+			if g := g.(map[string]any); g["name"] == name {
+				return g["saved"]
+			}
+		}
+		return nil
+	}
+	check := func(what string, got, want any) {
+		t.Helper()
+		if got != want {
+			t.Errorf("%s = %v; want %v", what, got, want)
+		}
+	}
+	report := func(month string) any {
+		return w.send("GET", "/api/report?month="+month, nil, 200)["totals"].(map[string]any)["saved"]
+	}
+	check("December report", report("2026-12"), 800.0)
+	check("January report", report("2027-01"), 20000.0)
+	check("goal in December", saved("Monthly"), 800.0)
+	// The PPF year ends on 31 March, whatever month the money counts for.
+	check("yearly goal", saved("Yearly"), 700.0)
+	w.clock.set("2027-01-05")
+	w.login()
+	check("goal in January", saved("Monthly"), 21000.0)
+}

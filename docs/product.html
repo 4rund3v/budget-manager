@@ -40,12 +40,12 @@ sequenceDiagram
   Note over Report: Still 2,000, because a transfer is not spending
 </pre>
 <h2>Which month an entry belongs to</h2>
-<p>Months run from the 1st to the last day. Salary is the only exception, because it can arrive on the 29th or on the 1st. Any entry can be moved to another month by hand. Balances always follow the real date.</p>
+<p>Months run from the 1st to the last day. Salary is the exception, because it can arrive on the 29th or on the 1st. Money you invest follows the same rule, so it lands in the same month as the salary it came from. Any entry can be moved to another month by hand. Balances always follow the real date.</p>
 <pre class="mermaid">
 flowchart TD
   A[New entry] --> B{Month chosen by hand?}
   B -- Yes --> C[Use that month]
-  B -- No --> D{Salary category?}
+  B -- No --> D{Salary, or money invested?}
   D -- No --> E[Month of the date]
   D -- Yes --> F{25th or later?}
   F -- No --> E
@@ -108,7 +108,7 @@ flowchart LR
 <li>Saving is not spending. What is left in a month is income less spending less savings.</li>
 <li>Values are entered by hand and kept by date. Money added after the last value counts at face value, so adding money never looks like a loss.</li>
 <li>Gain is the value less the money put in. Between two values, it is the rise less what was added: 8,00,000 growing to 10,50,000 with 1,50,000 added is 1,00,000 of interest.</li>
-<li>A plan is monthly, or yearly from April to March to match the PPF limit. An amount can apply from a period onwards or to one period only, such as 30,000 this month and 23,000 next.</li>
+<li>A plan is monthly, or yearly from April to March to match the PPF limit. Monthly plans count money from the 25th for the next month. Yearly plans go by the real date, as the tax year does. An amount can apply from a period onwards or to one period only, such as 30,000 this month and 23,000 next.</li>
 <li>Do not also add a savings account here if it is already under Accounts, or net worth counts it twice.</li>
 </ul>
 <h2>Loans with interest</h2>

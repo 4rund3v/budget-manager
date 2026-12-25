@@ -23,7 +23,7 @@
 <tr><td><strong>One goal per investment</strong></td><td>A goal's total is a plain sum, with nothing counted twice</td><td>A platform with two goals is added twice</td><td>One holding really must be split</td></tr>
 <tr><td><strong>Investment values entered by hand</strong></td><td>Works for every platform, and no broker logins to protect</td><td>Values are only as fresh as the last update</td><td>Updating becomes a chore</td></tr>
 <tr><td><strong>Loan balances calculated from payments</strong></td><td>Late, early and extra payments need no special case</td><td>May differ slightly from the bank</td><td>The difference matters</td></tr>
-<tr><td><strong>Calendar months with a salary exception</strong></td><td>Familiar months, and salary pays for the right one</td><td>Late-month spending comes from money shown in the next month</td><td>Pay dates change</td></tr>
+<tr><td><strong>Calendar months, with an exception for salary and savings</strong></td><td>Familiar months, and salary pays for the right one</td><td>Late-month spending comes from money shown in the next month</td><td>Pay dates change</td></tr>
 <tr><td><strong>Sessions in the database, not JWTs</strong></td><td>Logging out works at once</td><td>One lookup per request</td><td>Many services need to check logins</td></tr>
 <tr><td><strong>Failed logins counted in memory</strong></td><td>No extra table or service</td><td>Resets on restart; works only with one copy of the service</td><td>A second copy runs</td></tr>
 <tr><td><strong>Envoy at the edge</strong></td><td>The owner's preference; good routing and metrics</td><td>More setup than using Traefik, which k3s includes</td><td>Its upkeep outweighs its use</td></tr>

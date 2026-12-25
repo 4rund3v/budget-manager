@@ -195,7 +195,7 @@ func (v *Savings) Overview(ctx context.Context, s Session) ([]GoalStatus, []Inve
 	}
 	goalStatuses := make([]GoalStatus, len(goals))
 	for i, g := range goals {
-		start, end := g.Period(v.today())
+		start, _ := g.Period(v.today())
 		status := GoalStatus{Goal: g, PeriodStart: start, Planned: g.Planned(start)}
 		for _, investment := range statuses {
 			if investment.GoalID != g.ID {
@@ -204,7 +204,7 @@ func (v *Savings) Overview(ctx context.Context, s Session) ([]GoalStatus, []Inve
 			status.Invested += investment.Invested
 			status.Value += investment.Value
 			for _, f := range flows {
-				if f.InvestmentID == investment.ID && !f.On.Before(start) && f.On.Before(end) {
+				if f.InvestmentID == investment.ID && g.CountsIn(f, start) {
 					status.Saved += f.Amount
 				}
 			}
@@ -267,13 +267,13 @@ func (v *Savings) flows(ctx context.Context, s Session) ([]domain.Flow, []domain
 	flows := make([]domain.Flow, 0, len(entries)+len(contributions))
 	for _, e := range entries {
 		// Money leaving the account enters the investment.
-		flows = append(flows, domain.Flow{InvestmentID: e.InvestmentID, On: e.OccurredOn, Amount: -e.BalanceEffect(e.AccountID)})
+		flows = append(flows, domain.Flow{InvestmentID: e.InvestmentID, On: e.OccurredOn, Amount: -e.BalanceEffect(e.AccountID), Month: e.BudgetMonth})
 	}
 	for _, c := range contributions {
 		if c.Opening {
 			continue
 		}
-		flows = append(flows, domain.Flow{InvestmentID: c.InvestmentID, On: c.On, Amount: c.Amount})
+		flows = append(flows, domain.Flow{InvestmentID: c.InvestmentID, On: c.On, Amount: c.Amount, Month: domain.SalaryMonth(c.On)})
 	}
 	return flows, contributions, nil
 }

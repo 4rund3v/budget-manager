@@ -70,6 +70,16 @@ func (g Goal) Period(date time.Time) (start, end time.Time) {
 	return start, start.AddDate(1, 0, 0)
 }
 
+// CountsIn reports whether a flow counts towards the period that starts on start. Yearly
+// plans go by the real date, because tax limits such as PPF's do.
+func (g Goal) CountsIn(f Flow, start time.Time) bool {
+	if g.Frequency == Yearly {
+		from, _ := g.Period(f.On)
+		return from.Equal(start)
+	}
+	return f.Month.FirstDay().Equal(start)
+}
+
 // Planned returns the amount planned for the period starting on start. An amount for that
 // period alone wins over the repeating one.
 func (g Goal) Planned(start time.Time) Rupees {
@@ -116,6 +126,8 @@ type Flow struct {
 	InvestmentID int64
 	On           time.Time
 	Amount       Rupees
+	// Month is the budget month it counts for.
+	Month BudgetMonth
 }
 
 // Valuation is what an investment was worth at the end of a day.

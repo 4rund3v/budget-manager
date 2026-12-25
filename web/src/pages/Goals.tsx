@@ -6,7 +6,7 @@ import { type Goal, type Investment, useChange, usePeople, useSavings } from "..
 import { AddMoney } from "../AddMoney";
 import { AmountInput, DateInput, SelectInput, TextInput, toRupees } from "../fields";
 import { FormDialog } from "../FormDialog";
-import { formatDate, formatRupees, today } from "../format";
+import { formatDate, formatMonth, formatRupees, today } from "../format";
 import { NameField } from "../NameField";
 
 const frequencies: [string, string][] = [["", "No plan"], ["monthly", "Every month"], ["yearly", "Every financial year (April to March)"]];
@@ -111,7 +111,7 @@ function GoalCard({ goal, investments, onAdd }: { goal: Goal; investments: Inves
         )}
         {late && <Alert severity="warning" action={<Button color="inherit" size="small" onClick={() => setEditing(true)}>Change</Button>}>The target date has passed.</Alert>}
         {goal.frequency && (goal.planned > 0
-          ? <Progress label={goal.frequency === "monthly" ? "Saved this month" : "Saved this financial year"} value={goal.saved} target={goal.planned} />
+          ? <Progress label={goal.frequency === "monthly" ? `Saved for ${formatMonth(goal.periodStart.slice(0, 7))}` : "Saved this financial year"} value={goal.saved} target={goal.planned} />
           : <Button size="small" variant="outlined" sx={{ alignSelf: "start" }} onClick={() => setPlanning(true)}>Set how much to save each {goal.frequency === "monthly" ? "month" : "year"}</Button>)}
         <List disablePadding sx={{ mx: -1 }}>
           {investments.map((i) => (

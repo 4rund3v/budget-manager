@@ -23,6 +23,11 @@ export const DateInput = ({ onChange, help, ...props }: FieldProps) => (
   <TextField {...props} type="date" helperText={help} onChange={(e) => onChange(e.target.value)} slotProps={{ inputLabel: { shrink: true } }} />
 );
 
+/** The month an entry counts towards. Empty lets the server choose. */
+export const MonthInput = ({ onChange, help, ...props }: FieldProps) => (
+  <TextField {...props} type="month" helperText={help} onChange={(e) => onChange(e.target.value)} slotProps={{ inputLabel: { shrink: true } }} />
+);
+
 export const SelectInput = ({ onChange, help, options, ...props }: FieldProps & { options: [string, string][] }) => (
   <TextField {...props} select helperText={help} onChange={(e) => onChange(e.target.value)}>
     {options.map(([id, text]) => <MenuItem key={id} value={id}>{text}</MenuItem>)}

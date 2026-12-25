@@ -5,7 +5,8 @@ import (
 	"time"
 )
 
-// SalaryCutoffDay is the day from which a salary counts as income for the next month.
+// SalaryCutoffDay is the day from which a salary, and money invested from it, counts for the
+// next month.
 const SalaryCutoffDay = 25
 
 // ErrInvalidMonth is returned for text that is not a YYYY-MM month.
@@ -40,8 +41,9 @@ func ParseBudgetMonth(text string) (BudgetMonth, error) {
 // MonthOf returns the calendar month that contains date.
 func MonthOf(date time.Time) BudgetMonth { return BudgetMonth{date.Year(), date.Month()} }
 
-// SalaryMonth returns the month a salary received on date pays for. Salary may arrive
-// at the end of the previous month or on the 1st.
+// SalaryMonth returns the month that a salary received on date pays for. Salary may arrive
+// at the end of the previous month or on the 1st. Money invested follows the same rule, so
+// that it lands in the same month as the salary it came from.
 func SalaryMonth(date time.Time) BudgetMonth {
 	if date.Day() >= SalaryCutoffDay {
 		return MonthOf(date).Next()

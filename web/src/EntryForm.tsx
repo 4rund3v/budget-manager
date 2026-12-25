@@ -7,7 +7,7 @@ import {
   type Account, type Entry, type EntryInput, type EntryKind,
   errorText, methods, useAccounts, useCategories, useChange, useEvents, useLoans, usePeople, useSavings,
 } from "./api";
-import { SelectInput } from "./fields";
+import { MonthInput, SelectInput } from "./fields";
 import { NameField } from "./NameField";
 import { today } from "./format";
 
@@ -143,9 +143,8 @@ export function EntryForm({ entry, preset, onClose }: EntryFormProps) {
               onChange={(e) => { setDate(e.target.value); setMonth(""); }} />
             <NameField label="Event" noun="event" path="/events" extra={{ startsOn: date }} value={event} onChange={setEventId} options={events} />
             <TextField label="Note" value={note} onChange={(e) => setNote(e.target.value)} slotProps={{ htmlInput: { maxLength: 500 } }} />
-            <TextField type="month" label="Counts towards" value={month} onChange={(e) => setMonth(e.target.value)}
-              slotProps={{ inputLabel: { shrink: true } }}
-              helperText={month ? undefined : "Chosen from the date. Late salary counts for next month."} />
+            <MonthInput label="Counts towards" value={month} onChange={setMonth}
+              help={month ? undefined : "Chosen from the date. From the 25th, salary and savings count for next month."} />
             {change.error && <Alert severity="error">{errorText(change.error)}</Alert>}
           </Stack>
         </DialogContent>

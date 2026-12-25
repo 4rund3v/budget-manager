@@ -170,7 +170,7 @@ func (l *Ledger) prepare(ctx context.Context, s Session, e domain.EntryRecord) (
 	}
 	if e.BudgetMonth == (domain.BudgetMonth{}) {
 		e.BudgetMonth = domain.MonthOf(e.OccurredOn)
-		if category.IsSalary {
+		if category.IsSalary || e.Kind == domain.Saving {
 			e.BudgetMonth = domain.SalaryMonth(e.OccurredOn)
 		}
 	}

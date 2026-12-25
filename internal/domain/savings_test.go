@@ -40,10 +40,10 @@ func TestPlannedAmount(t *testing.T) {
 func TestInvestmentGrowth(t *testing.T) {
 	ppf := Investment{ID: 1, OpenedOn: day(t, "2026-04-01"), OpeningInvested: 600000, OpeningValue: 800000}
 	flows := []Flow{
-		{1, day(t, "2026-03-31"), 99999}, // before tracking, so already included
-		{1, day(t, "2026-04-01"), 150000},
-		{2, day(t, "2026-05-01"), 77777}, // another investment
-		{1, day(t, "2027-04-02"), 150000},
+		{InvestmentID: 1, On: day(t, "2026-03-31"), Amount: 99999}, // before tracking, so already included
+		{InvestmentID: 1, On: day(t, "2026-04-01"), Amount: 150000},
+		{InvestmentID: 2, On: day(t, "2026-05-01"), Amount: 77777}, // another investment
+		{InvestmentID: 1, On: day(t, "2027-04-02"), Amount: 150000},
 	}
 	if got := ppf.Position(flows, nil); got.Invested != 900000 || got.Value != 1100000 {
 		t.Errorf("without a valuation = %+v", got)
