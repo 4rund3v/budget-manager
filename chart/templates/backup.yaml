@@ -7,6 +7,14 @@ spec:
   accessModes: [ReadWriteOnce]
   resources: { requests: { storage: {{ .Values.backup.storage }} } }
 ---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: backup-script
+data:
+  backup.sh: |
+{{ .Files.Get "files/backup.sh" | indent 4 }}
+---
 apiVersion: batch/v1
 kind: CronJob
 metadata:
@@ -34,17 +42,18 @@ spec:
                 - { name: PGDATABASE, value: budget }
                 - name: PGPASSWORD
                   valueFrom: { secretKeyRef: { name: budget-db, key: password } }
-              # Old dumps go only after the new one is complete and readable.
+              # Old dumps go only after the new one is proven complete.
               command: [sh, -euc]
               args:
                 - |
-                  file=/backups/budget-$(date +%F).dump
-                  pg_dump --format=custom --file="$file.partial"
-                  pg_restore --list "$file.partial" > /dev/null
-                  mv "$file.partial" "$file"
+                  sh /script/backup.sh "/backups/budget-$(date +%F).dump"
                   find /backups -name 'budget-*.dump' -mtime +{{ .Values.backup.keepDays }} -delete
               securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
-              volumeMounts: [{ name: backups, mountPath: /backups }]
+              volumeMounts:
+                - { name: backups, mountPath: /backups }
+                - { name: script, mountPath: /script }
           volumes:
             - name: backups
               persistentVolumeClaim: { claimName: backups }
+            - name: script
+              configMap: { name: backup-script }

@@ -1,11 +1,13 @@
-import { Alert, Box, Button, Link as TextLink, Paper, Skeleton, Stack, Tab, Table, TableBody, TableCell, TableHead, TableRow, Tabs, Typography } from "@mui/material";
-import { type ReactNode, Suspense, lazy } from "react";
+import { Alert, Box, Button, Link as TextLink, Paper, Skeleton, Stack, Tab, Table, TableBody, TableCell, TableHead, TableRow, Tabs, ToggleButton, ToggleButtonGroup, Typography } from "@mui/material";
+import { type ReactNode, Suspense, lazy, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { type CategoryChange, type GoalOutlook, type SpendingInsights, useGoalInsights, useSpendingInsights } from "../api";
 import { divisions } from "../categories";
 import { formatMonth, formatRupees, formatShort, today } from "../format";
 import { MonthPicker } from "../MonthPicker";
+import { missedPeriods } from "../outlook";
 import { PlanStatus } from "../PlanStatus";
+import type { Range } from "./InsightCharts";
 
 const PlanChart = lazy(() => import("./InsightCharts").then((m) => ({ default: m.PlanChart })));
 const PathChart = lazy(() => import("./InsightCharts").then((m) => ({ default: m.PathChart })));
@@ -53,17 +55,61 @@ function GoalInsights() {
         <div>
           <Typography component="h3" sx={{ fontWeight: 600 }}>Saved against your plan</Typography>
           <PlanStatus outlook={o} />
+          {o.behind > 0 && <MakeUp outlook={o} />}
           {o.periods.length > 1 && <Chart><PlanChart outlook={o} /></Chart>}
         </div>
         <div>
           <Typography component="h3" sx={{ fontWeight: 600 }}>On the way to {o.targetAmount > 0 ? `₹${formatShort(o.targetAmount)}` : "your target"}</Typography>
           <Heading outlook={o} />
-          {o.path.length > 0 && <Chart><PathChart outlook={o} /></Chart>}
+          {o.path.length > 0 && <Growth outlook={o} />}
         </div>
       </Box>
       {o.path.length > 0 && o.parts.length > 0 && <Parts outlook={o} />}
     </Section>
   ));
+}
+
+function Growth({ outlook }: { outlook: GoalOutlook }) {
+  const [range, setRange] = useState<Range>("target");
+  return (
+    <>
+      <ToggleButtonGroup exclusive size="small" value={range} onChange={(_, next: Range | null) => { if (next) setRange(next); }} aria-label="Time shown" sx={{ my: 1 }}>
+        <ToggleButton value="target">To the target</ToggleButton>
+        <ToggleButton value="near">Last and next 12 months</ToggleButton>
+      </ToggleButtonGroup>
+      <Chart><PathChart outlook={outlook} range={range} /></Chart>
+    </>
+  );
+}
+
+/** Which saving was missed, and what puts the goal back on plan. */
+function MakeUp({ outlook: o }: { outlook: GoalOutlook }) {
+  const name = (startsOn: string) => (o.frequency === "yearly" ? `${startsOn.slice(0, 4)}-${String(Number(startsOn.slice(0, 4)) + 1).slice(2)}` : formatMonth(startsOn.slice(0, 7)));
+  const missed = missedPeriods(o);
+  // Extra saved in other periods, or misses from before the ones listed.
+  const others = o.behind - missed.reduce((sum, p) => sum + p.planned - p.saved, 0);
+  const { now, monthly, months, cost } = o.makeUp;
+  return (
+    <Box sx={{ my: 1.5 }}>
+      <Alert severity="warning">
+        To get back on plan, add <strong>{formatRupees(now)}</strong> now
+        {months > 1 && <>, or <strong>{formatRupees(monthly)} extra a month</strong> for {months} months</>}. This includes the growth you missed.
+        {cost > 0 && o.targetDate && ` If you don't, expect about ₹${formatShort(cost)} less by ${formatMonth(o.targetDate.slice(0, 7))}.`}
+      </Alert>
+      <Table size="small" sx={{ mt: 1 }}>
+        <TableHead><TableRow><TableCell>Saved less than planned</TableCell><TableCell align="right">Saved</TableCell><TableCell align="right">Short by</TableCell></TableRow></TableHead>
+        <TableBody>
+          {missed.map((p) => (
+            <TableRow key={p.startsOn}>
+              <TableCell>{name(p.startsOn)}</TableCell><TableCell align="right">{formatRupees(p.saved)}</TableCell><TableCell align="right">{formatRupees(p.planned - p.saved)}</TableCell>
+            </TableRow>
+          ))}
+          {others !== 0 && <TableRow><TableCell colSpan={2}>{others < 0 ? "Less the extra saved at other times" : "Before that"}</TableCell><TableCell align="right">{others < 0 && "−"}{formatRupees(Math.abs(others))}</TableCell></TableRow>}
+          <TableRow><TableCell colSpan={2} sx={{ fontWeight: 650 }}>Behind plan</TableCell><TableCell align="right" sx={{ fontWeight: 650 }}>{formatRupees(o.behind)}</TableCell></TableRow>
+        </TableBody>
+      </Table>
+    </Box>
+  );
 }
 
 /** What each investment is expected to bring by the target date. */
@@ -98,6 +144,7 @@ function Heading({ outlook: o }: { outlook: GoalOutlook }) {
   if (o.targetAmount === 0 || !o.targetDate) return <Alert severity="info" action={edit}>Give this goal a target amount and date to see where it is heading.</Alert>;
   if (o.path.length === 0) return <Alert severity="warning" action={edit}>The target date has passed. Set a new one to see where this goal is heading.</Alert>;
   const missing = o.parts.filter((p) => p.expectedReturn === 0).map((p) => p.name);
+  const planned = o.plan.at(-1)?.amount;
   const by = formatMonth(o.targetDate.slice(0, 7));
   const pace = o.paceIsPlan ? `If you save ₹${formatShort(o.pace)} a month as planned` : `At your pace of ₹${formatShort(o.pace)} a month`;
   return (
@@ -106,6 +153,11 @@ function Heading({ outlook: o }: { outlook: GoalOutlook }) {
         {pace}, you would have about <strong>₹{formatShort(o.expected)}</strong> by {by}
         {o.short > 0 ? <>, <strong>₹{formatShort(o.short)} short</strong>. Saving about <strong>₹{formatShort(o.needed)} a month</strong> would reach the target.</> : ", which reaches the target."}
       </Typography>
+      {planned !== undefined && !o.paceIsPlan && (
+        <Typography variant="body2">
+          Always following your plan would bring about <strong>₹{formatShort(planned)}</strong>{planned < o.targetAmount ? `, so the plan itself is ₹${formatShort(o.targetAmount - planned)} short.` : "."}
+        </Typography>
+      )}
       <Typography variant="body2" color="text.secondary">
         An estimate that compounds each investment at the yearly return you set on it. Real returns vary.{missing.length > 0 && ` No growth is assumed for ${missing.join(", ")}.`}
       </Typography>

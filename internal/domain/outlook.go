@@ -16,11 +16,14 @@ const (
 	paceMonths = 12
 	// historyMonths is how far back an outlook shows what a goal was worth.
 	historyMonths = 60
+	// makeUpMonths is how many months a missed amount is spread over.
+	makeUpMonths = 6
 )
 
 // PlanPeriod compares what was planned for a month or year with what was saved.
 type PlanPeriod struct {
 	StartsOn time.Time
+	EndsOn   time.Time
 	Planned  Rupees
 	Saved    Rupees
 	// Open is true for the current period, which can still catch up.
@@ -32,6 +35,17 @@ type PathPoint struct {
 	On       time.Time
 	Needed   Rupees
 	Expected Rupees
+}
+
+// MakeUp is how to get back on plan after saving less than planned.
+type MakeUp struct {
+	// Now is one payment that covers what was missed and the growth it would have earned.
+	Now Rupees
+	// Monthly is the extra to save in each of the next Months instead.
+	Monthly Rupees
+	Months  int
+	// Cost is how much less there would be on the target date if nothing is made up.
+	Cost Rupees
 }
 
 // Part is what one investment is expected to bring to a goal.
@@ -53,6 +67,8 @@ type Outlook struct {
 	Periods []PlanPeriod
 	// Behind is the shortfall over all finished periods, or negative if ahead.
 	Behind Rupees
+	// MakeUp is zero unless behind.
+	MakeUp MakeUp
 	// Pace is the average saved in a finished month. If none has finished, it is the
 	// plan's amount and PaceIsPlan is true.
 	Pace       Rupees
@@ -63,7 +79,10 @@ type Outlook struct {
 	Needed   Rupees
 	Expected Rupees
 	Path     []PathPoint
-	Parts    []Part
+	// Plan is what the goal would be worth if the plan is always followed, from when it
+	// began until the target date.
+	Plan  []DatedAmount
+	Parts []Part
 }
 
 // Outlook works out the outlook of a goal from its investments. Flows and values may
@@ -75,7 +94,8 @@ func (g Goal) Outlook(investments []Investment, flows []Flow, values []Valuation
 	flows = slices.DeleteFunc(slices.Clone(flows), func(f Flow) bool { return !mine(f.InvestmentID) })
 
 	var o Outlook
-	o.Periods, o.Behind = g.planPeriods(flows, today)
+	periods := g.planPeriods(flows, today)
+	o.Periods = periods[max(0, len(periods)-shownPeriods):]
 	saved := map[int64]Rupees{}
 	o.Pace, o.PaceIsPlan = g.pace(investments, flows, saved, today)
 	o.History = worthOverTime(investments, flows, values, today)
@@ -83,34 +103,162 @@ func (g Goal) Outlook(investments []Investment, flows []Flow, values []Valuation
 		o.Value = o.History[len(o.History)-1].Amount
 	}
 	o.Parts = parts(investments, flows, values, saved)
-	g.project(&o, today)
+	months := g.project(&o, today)
+	o.Behind, o.MakeUp = makeUp(periods, o.Parts, months, today)
+	if months > 0 {
+		o.Plan = g.planPath(investments, o.Parts, flows, values, today)
+	}
 	return o
 }
 
-func (g Goal) planPeriods(flows []Flow, today time.Time) (periods []PlanPeriod, behind Rupees) {
+func (g Goal) planPeriods(flows []Flow, today time.Time) (periods []PlanPeriod) {
 	if g.Frequency == "" || len(g.Targets) == 0 {
-		return nil, 0
-	}
-	first := g.Targets[0].StartsOn
-	for _, t := range g.Targets {
-		if t.StartsOn.Before(first) {
-			first = t.StartsOn
-		}
+		return nil
 	}
 	current, _ := g.Period(today)
-	for start, end := g.Period(first); !start.After(current); start, end = g.Period(end) {
-		p := PlanPeriod{StartsOn: start, Planned: g.Planned(start), Open: start.Equal(current)}
+	for start, end := g.Period(g.planStart()); !start.After(current); start, end = g.Period(end) {
+		p := PlanPeriod{StartsOn: start, EndsOn: end.AddDate(0, 0, -1), Planned: g.Planned(start), Open: start.Equal(current)}
 		for _, f := range flows {
 			if g.CountsIn(f, start) {
 				p.Saved += f.Amount
 			}
 		}
-		if !p.Open {
-			behind += p.Planned - p.Saved
-		}
 		periods = append(periods, p)
 	}
-	return periods[max(0, len(periods)-shownPeriods):], behind
+	return periods
+}
+
+// planStart returns the day of the plan's earliest amount.
+func (g Goal) planStart() time.Time {
+	return slices.MinFunc(g.Targets, func(a, b Target) int { return a.StartsOn.Compare(b.StartsOn) }).StartsOn
+}
+
+// plannedIn returns what the plan expects in a month. A yearly amount is spread evenly.
+func (g Goal) plannedIn(month time.Time) Rupees {
+	start, _ := g.Period(month)
+	if g.Frequency == Yearly {
+		return g.Planned(start) / monthsPerYear
+	}
+	return g.Planned(start)
+}
+
+// makeUp returns the shortfall over the finished periods and how to make up for it. It is
+// given the months left until the target date, or zero without one.
+func makeUp(periods []PlanPeriod, parts []Part, left int, today time.Time) (behind Rupees, m MakeUp) {
+	// grown is what one rupee of new money becomes, divided the way new money usually is.
+	grown := func(months int) float64 {
+		if len(parts) == 0 {
+			return 1
+		}
+		var total float64
+		for _, p := range parts {
+			total += p.weight * math.Pow(p.Investment.monthlyGrowth(), float64(months))
+		}
+		return total
+	}
+	var missed float64
+	for _, p := range periods {
+		if !p.Open {
+			behind += p.Planned - p.Saved
+			missed += float64(p.Planned-p.Saved) * grown(monthsBetween(p.EndsOn, today))
+		}
+	}
+	if behind <= 0 {
+		return behind, m
+	}
+	// Extra saved early can outgrow a later miss, but the miss itself still has to be paid.
+	missed = max(missed, float64(behind))
+	m.Now, m.Months = Rupees(math.Ceil(missed)), makeUpMonths
+	if left > 0 {
+		m.Months = min(makeUpMonths, left)
+		m.Cost = Rupees(math.Round(missed * grown(left)))
+	}
+	var paid float64
+	for n := range m.Months {
+		paid += grown(n)
+	}
+	m.Monthly = Rupees(math.Ceil(missed * grown(m.Months) / paid))
+	return behind, m
+}
+
+// planPath follows the plan month by month until the target date. It starts from what the
+// goal was worth when the plan or the tracking began, whichever came later. An investment
+// added later joins with its opening value.
+func (g Goal) planPath(investments []Investment, parts []Part, flows []Flow, values []Valuation, today time.Time) []DatedAmount {
+	if g.Frequency == "" || len(g.Targets) == 0 {
+		return nil
+	}
+	month := MonthOf(g.planStart()).FirstDay()
+	opened := today
+	for _, i := range investments {
+		if i.OpenedOn.Before(opened) {
+			opened = i.OpenedOn
+		}
+	}
+	if tracked := MonthOf(opened).FirstDay(); month.Before(tracked) {
+		month = tracked
+	}
+
+	worth := make([]float64, len(investments))
+	var unplaced float64 // planned money with no investment to go into yet
+	total := func(on time.Time) DatedAmount {
+		sum := unplaced
+		for _, w := range worth {
+			sum += w
+		}
+		return DatedAmount{on, max(0, Rupees(math.Round(sum)))}
+	}
+	start := month.AddDate(0, 0, -1)
+	for n, i := range investments {
+		if i.OpenedOn.Before(month) {
+			worth[n] = float64(i.ValueOn(start, flows, values))
+		}
+	}
+	// early is what was saved for a month but is already in the worth the line starts from.
+	early := func(month time.Time) (sum Rupees) {
+		for _, f := range flows {
+			for _, i := range investments {
+				started := f.On.Before(i.OpenedOn) || !f.On.After(start)
+				if f.InvestmentID == i.ID && started && !f.Interest && f.Month.FirstDay().Equal(month) {
+					sum += f.Amount
+				}
+			}
+		}
+		return sum
+	}
+	var path []DatedAmount
+	if opened.Before(month) {
+		path = append(path, total(start))
+	}
+	for ; !month.After(*g.TargetDate); month = month.AddDate(0, 1, 0) {
+		next := month.AddDate(0, 1, 0)
+		planned := float64(max(0, g.plannedIn(month)-max(0, early(month))))
+		if len(parts) == 0 {
+			unplaced += planned
+		}
+		for n, i := range investments {
+			worth[n] *= i.monthlyGrowth()
+			if !i.OpenedOn.Before(month) && i.OpenedOn.Before(next) {
+				worth[n] += float64(i.OpeningValue)
+			}
+			for _, p := range parts {
+				if p.Investment.ID == i.ID {
+					worth[n] += planned * p.weight
+				}
+			}
+		}
+		path = append(path, total(g.monthEnd(month)))
+	}
+	return path[max(0, len(path)-monthsBetween(today, *g.TargetDate)-historyMonths):]
+}
+
+// monthEnd returns the last day of a month, or the target date if that comes first.
+func (g Goal) monthEnd(month time.Time) time.Time {
+	end := month.AddDate(0, 1, -1)
+	if g.TargetDate.Before(end) {
+		return *g.TargetDate
+	}
+	return end
 }
 
 // pace also adds what went into each investment to savedIn.
@@ -138,11 +286,11 @@ func (g Goal) pace(investments []Investment, flows []Flow, savedIn map[int64]Rup
 			return saved / Rupees(months), false
 		}
 	}
-	start, _ := g.Period(today)
-	planned := g.Planned(start)
-	if g.Frequency == Yearly {
-		planned /= monthsPerYear
+	month := today
+	if len(g.Targets) > 0 && g.planStart().After(today) {
+		month = g.planStart() // the plan is yet to begin
 	}
+	planned := g.plannedIn(month)
 	return planned, planned > 0
 }
 
@@ -211,10 +359,15 @@ func parts(investments []Investment, flows []Flow, values []Valuation, saved map
 	return parts
 }
 
+// monthlyGrowth is what a rupee becomes in a month at the expected yearly return.
+func (i Investment) monthlyGrowth() float64 {
+	return math.Pow(1+float64(i.ExpectedReturn)/rateScale, 1.0/monthsPerYear)
+}
+
 // after returns the worth after some months of adding the part's share of a monthly saving.
 // Interest compounds: each year's return is earned on the earlier returns too.
 func (p Part) after(months int, monthly Rupees) float64 {
-	rate := math.Pow(1+float64(p.Investment.ExpectedReturn)/rateScale, 1.0/monthsPerYear) - 1
+	rate := p.Investment.monthlyGrowth() - 1
 	growth, deposits := math.Pow(1+rate, float64(months)), float64(months)
 	if rate > 0 {
 		deposits = (growth - 1) / rate
@@ -222,13 +375,15 @@ func (p Part) after(months int, monthly Rupees) float64 {
 	return float64(p.Value)*growth + float64(monthly)*p.weight*deposits
 }
 
-func (g Goal) project(o *Outlook, today time.Time) {
+// project fills in where the goal is heading. It returns the months left until the target
+// date, or zero if there is nothing to head for.
+func (g Goal) project(o *Outlook, today time.Time) (months int) {
 	if g.TargetDate == nil || g.TargetAmount == 0 {
-		return
+		return 0
 	}
-	months := monthsBetween(today, *g.TargetDate)
+	months = monthsBetween(today, *g.TargetDate)
 	if months <= 0 {
-		return
+		return 0
 	}
 	projected := o.Parts
 	if len(projected) == 0 {
@@ -252,12 +407,14 @@ func (g Goal) project(o *Outlook, today time.Time) {
 		o.Needed = Rupees(math.Ceil(float64(missing) / (float64(after(months, MaxAmount)-after(months, 0)) / float64(MaxAmount))))
 	}
 	o.Expected = after(months, o.Pace)
-	for n := 0; ; n = min(n+monthsPerYear, months) {
-		o.Path = append(o.Path, PathPoint{today.AddDate(0, n, 0), after(n, o.Needed), after(n, o.Pace)})
-		if n == months {
-			return
+	for n := range months + 1 {
+		on := today
+		if n > 0 {
+			on = g.monthEnd(MonthOf(today).FirstDay().AddDate(0, n, 0))
 		}
+		o.Path = append(o.Path, PathPoint{on, after(n, o.Needed), after(n, o.Pace)})
 	}
+	return months
 }
 
 // monthsBetween counts calendar months from one date's month to another's.

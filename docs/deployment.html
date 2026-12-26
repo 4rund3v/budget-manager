@@ -40,6 +40,7 @@ sequenceDiagram
 <tr><td><code>templates/postgres.yaml</code></td><td>PostgreSQL 18 with a 20 GB volume</td></tr>
 <tr><td><code>templates/envoy.yaml</code>, <code>files/envoy.yaml</code></td><td>HTTPS and routing</td></tr>
 <tr><td><code>templates/backup.yaml</code></td><td>Nightly dump at 02:30, kept for 14 days</td></tr>
+<tr><td><code>files/backup.sh</code></td><td>Makes a dump and proves it is complete. The nightly and weekly backups both use it</td></tr>
 <tr><td><code>templates/network.yaml</code></td><td>Only the app and backup job may reach the database</td></tr>
 <tr><td><code>templates/secrets.yaml</code></td><td>Database password and certificate, made once and kept</td></tr>
 <tr><td><code>values.yaml</code></td><td>Settings: port, storage sizes, backup time</td></tr>
@@ -85,13 +86,17 @@ flowchart TD
 <li>Old copies are never deleted. Each one is small.</li>
 <li>For a copy right away: <code>~/budget-backup/push-backup.sh USER@COMPUTER --now</code> on the k3s machine.</li>
 </ul>
+<h3>What is in a backup</h3>
+<p>The whole database: logins, people, accounts, categories, entries and their change history, recurring items, events, goals, plans, investments, values, contributions and loans. A table added in a later version is included without any change here.</p>
+<p>Every backup is tested as it is made. It is restored into a temporary database, and each table must have the same number of records and the same checksum as the original. If anything differs, the file is not kept, the older backups stay, and the job fails. The log says <code>complete</code> with the number of tables and records:</p>
+<pre><code>kubectl -n budget-manager logs job/$(kubectl -n budget-manager get jobs -o name | grep backup | tail -1 | cut -d / -f 2)</code></pre>
 <h2 id="recovery">Disaster recovery</h2>
 <h3>The k3s machine is lost</h3>
 <p>You need this repository and the newest <code>budget-DATE.dump</code> from the weekly copies.</p>
 <ol>
 <li>On the new machine, install <a href="https://docs.k3s.io/quick-start">k3s</a> and <a href="https://helm.sh/docs/intro/install/">Helm</a>. Copy <code>/etc/rancher/k3s/k3s.yaml</code> to <code>~/.kube/config</code>, and make your user its owner.</li>
 <li>From this repository, on a computer with Docker, install the app with an empty database: <code>scripts/deploy.sh USER@MACHINE</code></li>
-<li>Restore: <code>scripts/restore.sh USER@MACHINE budget-DATE.dump</code>. It shows how many entries the backup has, then asks before using it.</li>
+<li>Restore: <code>scripts/restore.sh USER@MACHINE budget-DATE.dump</code>. It lists how many records every table has now and in the backup, then asks before using it.</li>
 <li>Open <code>https://MACHINE-IP:8443</code> and log in with your usual name and password. Compare the account balances with your bank.</li>
 <li>Enter anything recorded after the date of the backup.</li>
 <li>Run <code>scripts/setup-weekly-copy.sh</code> again. If you used a Tailscale certificate, set that up again too.</li>

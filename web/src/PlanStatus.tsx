@@ -9,6 +9,7 @@ import { formatMonth, formatRupees } from "./format";
 /** Whether saving for a goal is on plan, ahead or behind. */
 export function PlanStatus({ outlook }: { outlook: GoalOutlook }) {
   const current = outlook.periods.at(-1);
+  if (!current && outlook.plan.length > 0) return <Typography variant="body2" color="text.secondary">Your plan has not started yet.</Typography>;
   if (!current) {
     return <Typography variant="body2" color="text.secondary">No saving plan yet. <TextLink component={Link} to="/goals">Set one under Goals.</TextLink></Typography>;
   }

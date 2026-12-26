@@ -19,6 +19,7 @@ ssh() { command ssh -o ControlMaster=auto -o ControlPath="$local/ssh" -o Control
 trap 'ssh -O exit "$node" 2> /dev/null || true; rm -rf "$local"' EXIT
 
 ssh "$node" 'umask 077; mkdir -p budget-backup; cat > budget-backup/push-backup.sh; chmod 700 budget-backup/push-backup.sh' < push-backup.sh
+ssh "$node" 'umask 077; cat > budget-backup/backup.sh' < ../chart/files/backup.sh
 echo "$here $(cut -d ' ' -f 1,2 /etc/ssh/ssh_host_ed25519_key.pub)" | ssh "$node" 'umask 077; cat > budget-backup/known_hosts'
 key=$(ssh -n "$node" 'cd budget-backup; [ -f key ] || ssh-keygen -q -t ed25519 -N "" -C budget-backup -f key; cat key.pub')
 

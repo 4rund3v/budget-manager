@@ -66,8 +66,11 @@ func TestGoalInsights(t *testing.T) {
 	if got["behind"] != 5000.0 || got["pace"] != 15000.0 || got["paceIsPlan"] != false || got["value"] != 115000.0 {
 		t.Errorf("outlook = %v", got)
 	}
-	if got["short"].(float64) <= 0 || got["needed"].(float64) <= 60000 || len(got["path"].([]any)) != 2 {
+	if got["short"].(float64) <= 0 || got["needed"].(float64) <= 60000 || len(got["path"].([]any)) != 13 || len(got["plan"].([]any)) != 15 {
 		t.Errorf("projection = %v", got)
+	}
+	if m := got["makeUp"].(map[string]any); m["now"] != 5042.0 || m["months"] != 6.0 || m["cost"].(float64) <= 5500 {
+		t.Errorf("make up = %v", m)
 	}
 	if part := got["parts"].([]any)[0].(map[string]any); part["expectedReturn"] != 10.5 || part["monthly"] != 15000.0 || part["growth"].(float64) <= 12000 {
 		t.Errorf("part = %v", part)

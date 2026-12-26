@@ -11,9 +11,17 @@ import (
 
 type periodJSON struct {
 	StartsOn string `json:"startsOn"`
+	EndsOn   string `json:"endsOn"`
 	Planned  int64  `json:"planned"`
 	Saved    int64  `json:"saved"`
 	Open     bool   `json:"open"`
+}
+
+type makeUpJSON struct {
+	Now     int64 `json:"now"`
+	Monthly int64 `json:"monthly"`
+	Months  int   `json:"months"`
+	Cost    int64 `json:"cost"`
 }
 
 type pathJSON struct {
@@ -42,6 +50,7 @@ type outlookJSON struct {
 	Parts        []partJSON        `json:"parts"`
 	Periods      []periodJSON      `json:"periods"`
 	Behind       int64             `json:"behind"`
+	MakeUp       makeUpJSON        `json:"makeUp"`
 	Pace         int64             `json:"pace"`
 	PaceIsPlan   bool              `json:"paceIsPlan"`
 	Needed       int64             `json:"needed"`
@@ -49,6 +58,7 @@ type outlookJSON struct {
 	Short        int64             `json:"short"`
 	History      []datedAmountJSON `json:"history"`
 	Path         []pathJSON        `json:"path"`
+	Plan         []datedAmountJSON `json:"plan"`
 }
 
 func (s *Server) goalInsights(w http.ResponseWriter, r *http.Request, session service.Session) {
@@ -64,7 +74,8 @@ func (s *Server) goalInsights(w http.ResponseWriter, r *http.Request, session se
 			Parts: make([]partJSON, len(o.Parts)), Value: int64(o.Value),
 			Periods: make([]periodJSON, len(o.Periods)), Behind: int64(o.Behind), Pace: int64(o.Pace), PaceIsPlan: o.PaceIsPlan,
 			Needed: int64(o.Needed), Expected: int64(o.Expected), Short: int64(o.TargetAmount - o.Expected),
-			History: make([]datedAmountJSON, len(o.History)), Path: make([]pathJSON, len(o.Path)),
+			History: make([]datedAmountJSON, len(o.History)), Path: make([]pathJSON, len(o.Path)), Plan: make([]datedAmountJSON, len(o.Plan)),
+			MakeUp: makeUpJSON{int64(o.MakeUp.Now), int64(o.MakeUp.Monthly), o.MakeUp.Months, int64(o.MakeUp.Cost)},
 		}
 		if o.TargetDate != nil {
 			out[i].TargetDate = o.TargetDate.Format(time.DateOnly)
@@ -73,10 +84,13 @@ func (s *Server) goalInsights(w http.ResponseWriter, r *http.Request, session se
 			out[i].Parts[n] = partJSON{p.Investment.ID, p.Investment.Name, float64(p.Investment.ExpectedReturn) / 100, int64(p.Value), int64(p.Monthly), int64(p.Expected), int64(p.Growth)}
 		}
 		for n, p := range o.Periods {
-			out[i].Periods[n] = periodJSON{p.StartsOn.Format(time.DateOnly), int64(p.Planned), int64(p.Saved), p.Open}
+			out[i].Periods[n] = periodJSON{p.StartsOn.Format(time.DateOnly), p.EndsOn.Format(time.DateOnly), int64(p.Planned), int64(p.Saved), p.Open}
 		}
 		for n, h := range o.History {
 			out[i].History[n] = datedAmountJSON{h.On.Format(time.DateOnly), int64(h.Amount)}
+		}
+		for n, p := range o.Plan {
+			out[i].Plan[n] = datedAmountJSON{p.On.Format(time.DateOnly), int64(p.Amount)}
 		}
 		for n, p := range o.Path {
 			out[i].Path[n] = pathJSON{p.On.Format(time.DateOnly), int64(p.Needed), int64(p.Expected)}

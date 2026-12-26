@@ -43,8 +43,95 @@ func TestOutlookAgainstPlan(t *testing.T) {
 	if o.Needed != 11000 || o.Expected != 68000+12*5666 {
 		t.Errorf("needed = %d, expected = %d", o.Needed, o.Expected)
 	}
-	if last := o.Path[len(o.Path)-1]; len(o.Path) != 2 || last.Needed != 200000 || last.Expected != o.Expected {
+	if last := o.Path[len(o.Path)-1]; len(o.Path) != 13 || last.Needed != 200000 || last.Expected != o.Expected {
 		t.Errorf("path = %+v", o.Path)
+	}
+}
+
+func TestMakingUpForMissedSaving(t *testing.T) {
+	target := day(t, "2028-04-15")
+	goal := Goal{Frequency: Monthly, TargetAmount: 500000, TargetDate: &target, Targets: []Target{{day(t, "2027-01-01"), false, 10000}}}
+	fund := []Investment{{ID: 1, OpenedOn: day(t, "2026-12-10"), OpeningInvested: 100000, OpeningValue: 100000, ExpectedReturn: 1000}}
+	january, today := saving(t, 1, "2027-01-10", 10000), day(t, "2027-04-15")
+
+	o := goal.Outlook(fund, []Flow{january}, nil, today)
+	// February and March were missed: 10,000 for two months and 10,000 for one, at 10% a year.
+	if o.Behind != 20000 || o.MakeUp.Now != 20240 || o.MakeUp.Months != 6 {
+		t.Errorf("behind = %d, make up = %+v", o.Behind, o.MakeUp)
+	}
+	// Six payments cover it with their own growth. A year later it would have been 10% more.
+	if o.MakeUp.Monthly < 3374 || o.MakeUp.Monthly > 3480 || o.MakeUp.Cost != 22264 {
+		t.Errorf("make up = %+v", o.MakeUp)
+	}
+	// The plan starts at December's worth, and ends on the target date after 16 payments.
+	first, last := o.Plan[0], o.Plan[len(o.Plan)-1]
+	if len(o.Plan) != 17 || first.Amount != 100000 || !first.On.Equal(day(t, "2026-12-31")) || !last.On.Equal(target) {
+		t.Errorf("plan of %d = %+v", len(o.Plan), o.Plan)
+	}
+	if o.Plan[1].Amount != 110797 || last.Amount <= 260000+13000 {
+		t.Errorf("plan = %+v", o.Plan)
+	}
+
+	// Paying it now, with April's own 10,000, closes the gap.
+	o = goal.Outlook(fund, []Flow{january, saving(t, 1, "2027-04-10", 20000)}, nil, today)
+	if o.Behind != 20000 {
+		t.Errorf("April is not over, so behind = %d", o.Behind)
+	}
+	o = goal.Outlook(fund, []Flow{january, saving(t, 1, "2027-04-10", 30000)}, nil, day(t, "2027-05-02"))
+	if o.Behind != 0 || o.MakeUp != (MakeUp{}) {
+		t.Errorf("behind = %d, make up = %+v", o.Behind, o.MakeUp)
+	}
+}
+
+func TestOutlookBeforeThePlanBegins(t *testing.T) {
+	target := day(t, "2028-01-01")
+	goal := Goal{Frequency: Monthly, TargetAmount: 500000, TargetDate: &target, Targets: []Target{{day(t, "2027-01-01"), false, 10000}}}
+	fund := []Investment{{ID: 1, OpenedOn: day(t, "2026-12-24"), OpeningValue: 100000}}
+	o := goal.Outlook(fund, nil, nil, day(t, "2026-12-25"))
+	if len(o.Periods) != 0 || o.Pace != 10000 || !o.PaceIsPlan || o.Expected != 230000 || o.Plan[len(o.Plan)-1].Amount != 230000 {
+		t.Errorf("outlook = %+v", o)
+	}
+}
+
+func TestPlanPathCountsEarlySavingOnce(t *testing.T) {
+	target := day(t, "2027-12-31")
+	goal := Goal{Frequency: Monthly, TargetAmount: 500000, TargetDate: &target, Targets: []Target{{day(t, "2026-12-01"), false, 10000}}}
+	fund := []Investment{{ID: 1, OpenedOn: day(t, "2026-12-24"), OpeningValue: 100000}}
+
+	// Saved for December before tracking began, so the opening value already has it.
+	flows := []Flow{saving(t, 1, "2026-11-29", 10000)}
+	if plan := goal.Outlook(fund, flows, nil, day(t, "2026-12-26")).Plan; plan[0].Amount != 100000 || plan[1].Amount != 110000 {
+		t.Errorf("saved before tracking = %+v", plan[:2])
+	}
+	// Only part of it was saved, so the rest is still planned.
+	flows[0].Amount = 4000
+	if plan := goal.Outlook(fund, flows, nil, day(t, "2026-12-26")).Plan; plan[0].Amount != 106000 {
+		t.Errorf("partly saved before tracking = %+v", plan[0])
+	}
+	// The plan begins in January, and January's saving came in December.
+	goal.Targets[0].StartsOn = day(t, "2027-01-01")
+	flows = []Flow{saving(t, 1, "2026-12-29", 10000)}
+	if plan := goal.Outlook(fund, flows, nil, day(t, "2027-01-05")).Plan; plan[0].Amount != 110000 || plan[1].Amount != 110000 || plan[2].Amount != 120000 {
+		t.Errorf("saved early = %+v", plan[:3])
+	}
+}
+
+func TestPlanPathWithInvestmentsAddedLater(t *testing.T) {
+	target := day(t, "2027-12-31")
+	goal := Goal{Frequency: Yearly, TargetAmount: 500000, TargetDate: &target, Targets: []Target{{day(t, "2026-04-01"), false, 120000}}}
+	funds := []Investment{
+		{ID: 1, OpenedOn: day(t, "2027-01-10"), OpeningValue: 50000},
+		{ID: 2, OpenedOn: day(t, "2027-03-10"), OpeningValue: 70000},
+	}
+	plan := goal.Outlook(funds, nil, nil, day(t, "2027-06-15")).Plan
+	// Tracking began in January, so the plan's months before that are not in the line.
+	if len(plan) != 12 || plan[0].Amount != 60000 || plan[2].Amount != 150000 || plan[11].Amount != 240000 {
+		t.Errorf("plan = %+v", plan)
+	}
+	// Without an investment, the money still adds up from now on.
+	plan = goal.Outlook(nil, nil, nil, day(t, "2027-06-15")).Plan
+	if len(plan) != 7 || plan[6].Amount != 70000 {
+		t.Errorf("plan without investments = %+v", plan)
 	}
 }
 
@@ -61,7 +148,7 @@ func TestOutlookWithGrowth(t *testing.T) {
 		t.Errorf("needed = %d", o.Needed)
 	}
 	last := o.Path[len(o.Path)-1]
-	if len(o.Path) != 11 || last.Needed < 10000000 || last.Needed > 10000300 || !last.On.Equal(target) {
+	if len(o.Path) != 121 || last.Needed < 10000000 || last.Needed > 10000300 || !last.On.Equal(target) {
 		t.Errorf("last of %d points = %+v", len(o.Path), last)
 	}
 

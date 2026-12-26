@@ -9,5 +9,4 @@ container=$(docker ps -q --filter "publish=${port%%/*}")
 run() { docker exec -i "$container" "$@"; }
 run createdb -h 127.0.0.1 -U postgres restored
 run pg_restore -h 127.0.0.1 -U postgres --no-owner --exit-on-error -d restored < "$dump"
-run psql -h 127.0.0.1 -U postgres -d restored -c "
-  SELECT count(*) AS entries, max(occurred_on) AS latest_entry, (SELECT count(*) FROM accounts) AS accounts FROM entries"
+run psql -X -q -h 127.0.0.1 -U postgres -d restored < "$(dirname "$0")/table-counts.sql" | column -t -N TABLE,RECORDS

@@ -18,12 +18,16 @@ if ! nc -z -w 5 "${target#*@}" 22 2> /dev/null; then
   exit 0
 fi
 
+database() { kubectl -n budget-manager exec postgres-0 -- "$@"; }
+
 echo "$(date '+%F %T') copying to $target"
 dir=$(mktemp -d)
-trap 'rm -rf "$dir"' EXIT
+trap 'rm -rf "$dir"; database rm -f /tmp/weekly.dump || true' EXIT
 file=$dir/budget-$(date +%F).dump
-kubectl -n budget-manager exec postgres-0 -- pg_dump --username=budget --format=custom --compress=9 budget > "$file"
-kubectl -n budget-manager exec -i postgres-0 -- pg_restore --list < "$file" > /dev/null
+# backup.sh keeps the dump only if every table in it holds the same records as the database.
+database env PGUSER=budget PGDATABASE=budget sh -c "$(cat backup.sh)" sh /tmp/weekly.dump
+database cat /tmp/weekly.dump > "$file"
+[ "$(database sha256sum < /dev/null /tmp/weekly.dump | cut -d ' ' -f 1)" = "$(sha256sum < "$file" | cut -d ' ' -f 1)" ]
 # rsync checks the copy and gives it its final name only once it is complete.
 rsync --perms --times --timeout=60 \
   -e "ssh -i $PWD/key -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=10 -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$PWD/known_hosts" \

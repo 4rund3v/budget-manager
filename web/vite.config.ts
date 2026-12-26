@@ -19,5 +19,6 @@ export default defineConfig({
     }),
   ],
   server: { proxy: { "/api": "http://localhost:8080" } },
-  test: { environment: "jsdom", restoreMocks: true },
+  // The form tests type like a person, which can pass the usual 5 seconds on a busy computer.
+  test: { environment: "jsdom", restoreMocks: true, testTimeout: 20_000 },
 });

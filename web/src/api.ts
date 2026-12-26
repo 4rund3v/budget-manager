@@ -142,9 +142,11 @@ export interface GoalOutlook {
   /** What each open investment is expected to bring. The return is a yearly percentage. */
   parts: { investmentId: number; name: string; expectedReturn: number; value: number; monthly: number; expected: number; growth: number }[];
   /** The last one is the current period. */
-  periods: { startsOn: string; planned: number; saved: number; open: boolean }[];
+  periods: { startsOn: string; endsOn: string; planned: number; saved: number; open: boolean }[];
   /** The shortfall over finished periods. Negative means ahead. */
   behind: number;
+  /** Ways to get back on plan: one payment now, or an extra amount for some months. Zeros unless behind. */
+  makeUp: { now: number; monthly: number; months: number; /** What the goal loses by its target date otherwise. */ cost: number };
   /** Average saving a month, or the plan's if no month has finished. */
   pace: number;
   paceIsPlan: boolean;
@@ -153,6 +155,8 @@ export interface GoalOutlook {
   short: number;
   history: { date: string; amount: number }[];
   path: { date: string; needed: number; expected: number }[];
+  /** What it would be worth by always following the plan. Empty without a plan. */
+  plan: { date: string; amount: number }[];
 }
 
 export interface CategoryChange extends CategoryTotal {
